@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Personagem Clássico em 3D — Three.js</title>
+    <!-- Tailwind CSS para uma interface limpa e responsiva -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 carregado a partir de CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at 50% 35%, #f7f9fc 0%, #e4e9f2 65%, #d5dde9 100%);
+            touch-action: none; /* Impede scroll acidental durante gestos 3D */
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+        }
+
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body class="antialiased text-slate-800">
+
+    <!-- Contentor principal da cena 3D -->
+    <div id="canvas-container" aria-label="Visualizador 3D do personagem"></div>
+
+    <!-- Cabeçalho flutuante minimalista -->
+    <header class="pointer-events-none fixed top-4 left-4 right-4 z-10 flex items-start justify-between gap-3">
+        <div class="pointer-events-auto rounded-2xl bg-white/75 px-4 py-3 shadow-lg shadow-slate-900/5 backdrop-blur-md border border-white/60">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight text-slate-800 leading-tight">
+                Cavalheiro da Cartola 3D
+            </h1>
+            <p class="text-xs text-slate-500 mt-0.5">
+                Geometria procedural em Three.js
+            </p>
+        </div>
+
+        <!-- Botões de controlo rápido -->
+        <div class="pointer-events-auto flex items-center gap-2">
+            <button
+                id="btn-toggle-rotate"
+                type="button"
+                title="Alternar rotação automática"
+                class="flex items-center gap-1.5 rounded-xl bg-white/80 hover:bg-white active:scale-95 px-3 py-2.5 text-xs font-semibold text-slate-700 shadow-lg shadow-slate-900/5 backdrop-blur-md border border-white/70 transition-all"
+            >
+                <span id="dot-rotate" class="h-2 w-2 rounded-full bg-emerald-500 transition-colors"></span>
+                <span class="hidden sm:inline">Auto-Rotação</span>
+            </button>
+
+            <button
+                id="btn-reset"
+                type="button"
+                title="Repor posição inicial da câmara"
+                class="flex items-center gap-1.5 rounded-xl bg-white/80 hover:bg-white active:scale-95 px-3 py-2.5 text-xs font-semibold text-slate-700 shadow-lg shadow-slate-900/5 backdrop-blur-md border border-white/70 transition-all"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                    <path d="M3 3v5h5"/>
+                </svg>
+                <span class="hidden sm:inline">Repor Vista</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Dica de interação na parte inferior -->
+    <footer class="pointer-events-none fixed bottom-4 left-0 right-0 z-10 flex justify-center px-4">
+        <div class="rounded-full bg-white/75 px-4 py-2 text-xs font-medium text-slate-600 shadow-md shadow-slate-900/5 backdrop-blur-md border border-white/60 text-center">
+            Arraste para girar &bull; Roda do rato ou pinça para zoom
+        </div>
+    </footer>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // =========================================================================
+            // VARIÁVEIS GLOBAIS DA CENA E CONTROLOS
+            // =========================================================================
+            let scene, camera, renderer;
+            let characterGroup, headGroup, leftArmGroup, rightArmGroup, caneGroup;
+            let clock = new THREE.Clock();
+
+            // Estado da câmara esférica (órbita suave com inércia/amortecimento)
+            const initialOrbit = {
+                theta: 0.12,      // Ângulo horizontal (rad)
+                phi: 1.42,        // Ângulo vertical (rad)
+                radius: 7.4,      // Distância ao alvo
+                targetY: 1.75     // Altura do foco
+            };
+
+            const orbit = {
+                theta: initialOrbit.theta,
+                phi: initialOrbit.phi,
+                radius: initialOrbit.radius,
+                targetTheta: initialOrbit.theta,
+                targetPhi: initialOrbit.phi,
+                targetRadius: initialOrbit.radius,
+                minRadius: 3.6,
+                maxRadius: 13.5,
+                minPhi: 0.45,
+                maxPhi: Math.PI / 2 - 0.04 // Evita passar abaixo do chão
+            };
+
+            // Estado de interação do utilizador
+            let isDragging = false;
+            let lastPointerX = 0;
+            let lastPointerY = 0;
+            let lastPinchDistance = 0;
+            let autoRotateEnabled = true;
+            let lastInteractionTime = 0;
+            const AUTO_ROTATE_RESUME_DELAY = 2.0; // Segundos até retomar rotação automática
+            const AUTO_ROTATE_SPEED = 0.24;       // Velocidade lenta e suave (rad/s)
+
+            // =========================================================================
+            // UTILITÁRIOS DE GEOMETRIA E CONSTRUÇÃO
+            // =========================================================================
+
+            /**
+             * Ativa projeção e receção de sombras em todos os meshes de um objeto/grupo.
+             */
+            function enableShadows(obj, cast = true, receive = true) {
+                obj.traverse((child) => {
+                    if (child.isMesh) {
+                        child.castShadow = cast;
+                        child.receiveShadow = receive;
+                    }
+                });
+            }
+
+            /**
+             * Cria um segmento cilíndrico arredondado (cápsula) entre dois pontos 3D.
+             * Ideal para braços, pernas e dedos sem juntas visíveis.
+             */
+            function createLimbSegment(p1, p2, rTop, rBottom, material) {
+                const group = new THREE.Group();
+                const dir = new THREE.Vector3().subVectors(p2, p1);
+                const len = dir.length();
+
+                // Cilindro central
+                const cylGeo = new THREE.CylinderGeometry(rTop, rBottom, len, 24);
+                const cyl = new THREE.Mesh(cylGeo, material);
+                group.add(cyl);
+
+                // Esferas nas extremidades para juntas suaves
+                const capTop = new THREE.Mesh(new THREE.SphereGeometry(rTop, 20, 16), material);
+                capTop.position.y = len / 2;
+                group.add(capTop);
+
+                const capBot = new THREE.Mesh(new THREE.SphereGeometry(rBottom, 20, 16), material);
+                capBot.position.y = -len / 2;
+                group.add(capBot);
+
+                // Posicionar no ponto médio e alinhar ao vetor direção
+                const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+                group.position.copy(mid);
+                group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+
+                return group;
+            }
+
+            // =========================================================================
+            // CONSTRUÇÃO DO PERSONAGEM (APENAS FORMAS SIMPLES EM CÓDIGO)
+            // =========================================================================
+
+            function buildCharacter() {
+                const root = new THREE.Group();
+
+                // --- Paleta de Materiais (PBR Standard para aspeto macio de estúdio) ---
+                const matSkin = new THREE.MeshStandardMaterial({
+                    color: 0xfcd5be,
+                    roughness: 0.62,
+                    metalness: 0.02
+                });
+
+                const matBlackSuit = new THREE.MeshStandardMaterial({
+                    color: 0x1c1e24,
+                    roughness: 0.55,
+                    metalness: 0.08
+                });
+
+                const matBlackGlossy = new THREE.MeshStandardMaterial({
+                    color: 0x15171d,
+                    roughness: 0.22,
+                    metalness: 0.18
+                });
+
+                const matHatBand = new THREE.MeshStandardMaterial({
+                    color: 0x7a4ea6, // Faixa roxa fiel à ilustração
+                    roughness: 0.48,
+                    metalness: 0.05
+                });
+
+                const matHatSheen = new THREE.MeshStandardMaterial({
+                    color: 0x00b4f0, // Destaque azul-ciano estilizado na cartola
+                    roughness: 0.28,
+                    metalness: 0.12
+                });
+
+                const matWhite = new THREE.MeshStandardMaterial({
+                    color: 0xffffff,
+                    roughness: 0.45,
+                    metalness: 0.02
+                });
+
+                const matMustache = new THREE.MeshStandardMaterial({
+                    color: 0xfdfdfd,
+                    roughness: 0.5,
+                    metalness: 0.0
+                });
+
+                const matRed = new THREE.MeshStandardMaterial({
+                    color: 0xd92626,
+                    roughness: 0.42,
+                    metalness: 0.05
+                });
+
+                const matGreyPants = new THREE.MeshStandardMaterial({
+                    color: 0x7b7e85,
+                    roughness: 0.72,
+                    metalness: 0.02
+                });
+
+                const matWood = new THREE.MeshStandardMaterial({
+                    color: 0xc47c2b,
+                    roughness: 0.36,
+                    metalness: 0.08
+                });
+
+                const matEye = new THREE.MeshStandardMaterial({
+                    color: 0x111216,
+                    roughness: 0.12,
+                    metalness: 0.1
+                });
+
+                const matMouth = new THREE.MeshStandardMaterial({
+                    color: 0x1e1416,
+                    roughness: 0.85,
+                    metalness: 0.0
+                });
+
+                // =====================================================================
+                // 1. PERNAS E SAPATOS (POSE DE CAMINHADA ALEGRE)
+                // =====================================================================
+                const legsGroup = new THREE.Group();
+
+                // Anca / base das calças
+                const pelvis = new THREE.Mesh(new THREE.SphereGeometry(0.49, 28, 22), matGreyPants);
+                pelvis.scale.set(1.06, 0.78, 0.86);
+                pelvis.position.set(0, 1.38, 0);
+                legsGroup.add(pelvis);
+
+                // --- Perna Esquerda do personagem (à direita do ecrã — passo à frente) ---
+                const lHip = new THREE.Vector3(0.24, 1.34, 0.05);
+                const lKnee = new THREE.Vector3(0.42, 0.80, 0.36);
+                const lAnkle = new THREE.Vector3(0.35, 0.24, 0.20);
+
+                legsGroup.add(createLimbSegment(lHip, lKnee, 0.24, 0.22, matGreyPants));
+                legsGroup.add(createLimbSegment(lKnee, lAnkle, 0.21, 0.18, matGreyPants));
+
+                // Sapato Esquerdo (assente no chão)
+                const leftShoe = createDressShoe(matBlackGlossy);
+                leftShoe.position.set(0.36, 0.13, 0.26);
+                leftShoe.rotation.set(0.02, 0.42, 0);
+                legsGroup.add(leftShoe);
+
+                // --- Perna Direita do personagem (à esquerda do ecrã — passo atrás) ---
+                const rHip = new THREE.Vector3(-0.24, 1.34, -0.04);
+                const rKnee = new THREE.Vector3(-0.62, 0.90, -0.22);
+                const rAnkle = new THREE.Vector3(-1.02, 0.40, -0.34);
+
+                legsGroup.add(createLimbSegment(rHip, rKnee, 0.24, 0.22, matGreyPants));
+                legsGroup.add(createLimbSegment(rKnee, rAnkle, 0.21, 0.17, matGreyPants));
+
+                // Sapato Direito (inclinado no ar / ponta levantada em passo animado)
+                const rightShoe = createDressShoe(matBlackGlossy);
+                rightShoe.position.set(-1.12, 0.32, -0.36);
+                rightShoe.rotation.set(-0.35, -1.15, 0.48);
+                legsGroup.add(rightShoe);
+
+                root.add(legsGroup);
+
+                // =====================================================================
+                // 2. TRONCO, COLETE BRANCO, FRAQUE E LAÇO VERMELHO
+                // =====================================================================
+                const torsoGroup = new THREE.Group();
+                torsoGroup.position.set(0, 1.44, 0);
+                torsoGroup.rotation.z = -0.06; // Ligeira inclinação dinâmica
+
+                // Colete branco arredondado (peito/barriga)
+                const vest = new THREE.Mesh(new THREE.SphereGeometry(0.56, 32, 26), matWhite);
+                vest.scale.set(0.92, 1.06, 0.86);
+                vest.position.set(0, 0.50, 0.08);
+                torsoGroup.add(vest);
+
+                // Três botões pretos no colete
+                const buttonPositions = [
+                    [0.02, 0.65, 0.545],
+                    [0.02, 0.48, 0.565],
+                    [0.02, 0.31, 0.535]
+                ];
+                buttonPositions.forEach(([bx, by, bz]) => {
+                    const btn = new THREE.Mesh(new THREE.SphereGeometry(0.036, 14, 12), matBlackGlossy);
+                    btn.scale.set(1, 1, 0.6);
+                    btn.position.set(bx, by, bz);
+                    torsoGroup.add(btn);
+                });
+
+                // Casaco do Fraque (costas e laterais envolvendo o colete)
+                const jacketBack = new THREE.Mesh(new THREE.SphereGeometry(0.60, 32, 26), matBlackSuit);
+                jacketBack.scale.set(1.02, 1.04, 0.82);
+                jacketBack.position.set(0, 0.52, -0.06);
+                torsoGroup.add(jacketBack);
+
+                // Lapelas / abas frontais do casaco (esquerda e direita)
+                [-1, 1].forEach((side) => {
+                    const lapel = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.82, 20), matBlackSuit);
+                    lapel.scale.set(0.75, 1, 0.65);
+                    lapel.position.set(side * 0.41, 0.52, 0.22);
+                    lapel.rotation.z = -side * 0.14;
+                    lapel.rotation.y = side * 0.32;
+                    torsoGroup.add(lapel);
+
+                    // Abas / caudas do fraque (swallowtails) atrás e nos lados
+                    const tailShape = new THREE.Shape();
+                    tailShape.moveTo(0, 0);
+                    tailShape.quadraticCurveTo(0.26, -0.15, 0.36, -0.62);
+                    tailShape.quadraticCurveTo(0.10, -0.58, -0.06, -0.30);
+                    tailShape.closePath();
+
+                    const tailGeo = new THREE.ExtrudeGeometry(tailShape, {
+                        depth: 0.07,
+                        bevelEnabled: true,
+                        bevelThickness: 0.02,
+                        bevelSize: 0.02,
+                        bevelSegments: 4
+                    });
+                    const tail = new THREE.Mesh(tailGeo, matBlackSuit);
+                    tail.position.set(side * 0.24, 0.26, -0.30);
+                    tail.rotation.y = side * 0.72;
+                    tail.rotation.x = 0.24;
+                    if (side === -1) {
+                        tail.scale.x = -1;
+                        tail.rotation.y = -0.72;
+                    }
+                    torsoGroup.add(tail);
+                });
+
+                // Gola branca
+                const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.16, 24), matWhite);
+                collar.position.set(0, 1.03, 0.04);
+                torsoGroup.add(collar);
+
+                // Laço vermelho (gravata borboleta)
+                const bowTieGroup = new THREE.Group();
+                bowTieGroup.position.set(0.02, 1.00, 0.42);
+
+                const bowKnot = new THREE.Mesh(new THREE.SphereGeometry(0.065, 16, 14), matRed);
+                bowKnot.scale.set(0.9, 0.9, 0.75);
+                bowTieGroup.add(bowKnot);
+
+                [-1, 1].forEach((side) => {
+                    const wing = new THREE.Mesh(new THREE.ConeGeometry(0.125, 0.23, 18), matRed);
+                    wing.scale.set(1, 1, 0.48);
+                    wing.rotation.z = side * (Math.PI / 2);
+                    wing.position.set(side * 0.12, 0, 0);
+                    bowTieGroup.add(wing);
+                });
+                torsoGroup.add(bowTieGroup);
+
+                // =====================================================================
+                // 3. BRAÇOS, PUNHOS, MÃOS E BENGALA DE MADEIRA
+                // =====================================================================
+
+                // --- Braço Direito (à esquerda no ecrã — estendido, mão aberta acolhedora) ---
+                rightArmGroup = new THREE.Group();
+                rightArmGroup.position.set(-0.50, 0.88, 0.02);
+
+                const rShoulder = new THREE.Vector3(0, 0, 0);
+                const rElbow = new THREE.Vector3(-0.46, 0.02, 0.02);
+                const rWrist = new THREE.Vector3(-0.88, 0.20, 0.06);
+
+                rightArmGroup.add(createLimbSegment(rShoulder, rElbow, 0.17, 0.16, matBlackSuit));
+                rightArmGroup.add(createLimbSegment(rElbow, rWrist, 0.155, 0.145, matBlackSuit));
+
+                // Punho branco + botão de punho
+                const rCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.142, 0.148, 0.10, 20), matWhite);
+                rCuff.position.set(-0.92, 0.22, 0.065);
+                rCuff.rotation.z = 1.18;
+                rightArmGroup.add(rCuff);
+
+                const rCufflink = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 10), matBlackGlossy);
+                rCufflink.position.set(-0.93, 0.14, 0.17);
+                rightArmGroup.add(rCufflink);
+
+                // Mão Direita aberta com dedos estendidos
+                const rightHand = createOpenHand(matSkin);
+                rightHand.position.set(-1.02, 0.27, 0.08);
+                rightHand.rotation.set(0.1, 0.15, -0.35);
+                rightArmGroup.add(rightHand);
+
+                torsoGroup.add(rightArmGroup);
+
+                // --- Braço Esquerdo (à direita no ecrã — levantado a segurar a bengala) ---
+                leftArmGroup = new THREE.Group();
+                leftArmGroup.position.set(0.50, 0.88, 0.02);
+
+                const lShoulder = new THREE.Vector3(0, 0, 0);
+                const lElbow = new THREE.Vector3(0.45, 0.14, 0.08);
+                const lWrist = new THREE.Vector3(0.84, 0.42, 0.16);
+
+                leftArmGroup.add(createLimbSegment(lShoulder, lElbow, 0.17, 0.16, matBlackSuit));
+                leftArmGroup.add(createLimbSegment(lElbow, lWrist, 0.155, 0.145, matBlackSuit));
+
+                // Punho branco + botão de punho
+                const lCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.142, 0.148, 0.10, 20), matWhite);
+                lCuff.position.set(0.88, 0.45, 0.17);
+                lCuff.rotation.z = -0.96;
+                leftArmGroup.add(lCuff);
+
+                const lCufflink = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 10), matBlackGlossy);
+                lCufflink.position.set(0.91, 0.37, 0.28);
+                leftArmGroup.add(lCufflink);
+
+                // Mão Esquerda fechada a segurar a bengala
+                const leftHand = createClosedHand(matSkin);
+                leftHand.position.set(0.99, 0.53, 0.20);
+                leftHand.rotation.set(0.12, -0.18, 0.58);
+                leftArmGroup.add(leftHand);
+
+                // Bengala de madeira encaixada na mão esquerda
+                caneGroup = createWoodenCane(matWood, matBlackGlossy);
+                caneGroup.position.set(1.00, 0.54, 0.23);
+                // Inclinação diagonal idêntica à ilustração (gancho em cima à esquerda)
+                caneGroup.rotation.set(0.08, 0.12, 0.68);
+                leftArmGroup.add(caneGroup);
+
+                torsoGroup.add(leftArmGroup);
+
+                // =====================================================================
+                // 4. CABEÇA, ROSTO, BIGODE BRANCO E CARTOLA
+                // =====================================================================
+                headGroup = new THREE.Group();
+                headGroup.position.set(0.02, 1.12, 0.04);
+                headGroup.rotation.set(-0.04, 0.06, 0.16); // Inclinação alegre da cabeça
+
+                // Crânio / Rosto
+                const head = new THREE.Mesh(new THREE.SphereGeometry(0.55, 36, 28), matSkin);
+                head.scale.set(1.02, 0.96, 0.95);
+                head.position.set(0, 0.46, 0);
+                headGroup.add(head);
+
+                // Orelhas
+                [-1, 1].forEach((side) => {
+                    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.115, 18, 14), matSkin);
+                    ear.scale.set(0.62, 1.0, 0.82);
+                    ear.position.set(side * 0.54, 0.42, -0.02);
+                    headGroup.add(ear);
+
+                    // Pequenas mechas de cabelo escuro junto às têmporas
+                    const hairTuft = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 12), matBlackSuit);
+                    hairTuft.scale.set(0.45, 0.95, 1.2);
+                    hairTuft.position.set(side * 0.51, 0.58, -0.06);
+                    headGroup.add(hairTuft);
+                });
+
+                // Cabelo na nuca (sob a cartola)
+                const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.52, 24, 20), matBlackSuit);
+                backHair.scale.set(0.98, 0.72, 0.78);
+                backHair.position.set(0, 0.55, -0.15);
+                headGroup.add(backHair);
+
+                // Olhos pretos brilhantes com pequenos reflexos brancos
+                [-1, 1].forEach((side) => {
+                    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 14), matEye);
+                    eye.position.set(side * 0.19 + 0.02, 0.57, 0.475);
+                    headGroup.add(eye);
+
+                    // Brilho cartoon no olho
+                    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 10), matWhite);
+                    glint.position.set(side * 0.19 + 0.04, 0.59, 0.518);
+                    headGroup.add(glint);
+
+                    // Sobrancelha arqueada
+                    const brow = new THREE.Mesh(
+                        new THREE.TorusGeometry(0.095, 0.018, 10, 20, Math.PI * 0.78),
+                        matBlackSuit
+                    );
+                    brow.position.set(side * 0.19 + 0.02, 0.65, 0.455);
+                    brow.rotation.z = 0.35 - side * 0.15;
+                    brow.rotation.y = side * 0.25;
+                    headGroup.add(brow);
+                });
+
+                // Nariz redondo e simpático
+                const nose = new THREE.Mesh(new THREE.SphereGeometry(0.085, 20, 16), matSkin);
+                nose.scale.set(1.0, 0.88, 1.08);
+                nose.position.set(0.02, 0.44, 0.53);
+                headGroup.add(nose);
+
+                // Boca sorridente sob o bigode
+                const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 14), matMouth);
+                mouth.scale.set(1.05, 0.78, 0.5);
+                mouth.position.set(0.02, 0.23, 0.47);
+                headGroup.add(mouth);
+
+                // Grande Bigode Branco (duas metades simétricas esculpidas ao longo de curvas 3D)
+                const mustacheGroup = new THREE.Group();
+                mustacheGroup.position.set(0.02, 0.34, 0.52);
+                mustacheGroup.add(createMustacheHalf(1, matMustache));
+                mustacheGroup.add(createMustacheHalf(-1, matMustache));
+                headGroup.add(mustacheGroup);
+
+                // Cartola Clássica (preta com faixa roxa e detalhe azul-ciano estilizado)
+                const hatGroup = createTopHat(matBlackGlossy, matHatBand, matHatSheen);
+                hatGroup.position.set(-0.08, 0.88, -0.05);
+                hatGroup.rotation.set(-0.14, 0.05, 0.22);
+                headGroup.add(hatGroup);
+
+                torsoGroup.add(headGroup);
+                root.add(torsoGroup);
+
+                // Ativar sombras em todo o personagem
+                enableShadows(root, true, true);
+
+                return root;
+            }
+
+            /**
+             * Constrói metade do bigode branco fofo com ponta enrolada para cima.
+             */
+            function createMustacheHalf(side, material) {
+                const half = new THREE.Group();
+                const curve = new THREE.CatmullRomCurve3([
+                    new THREE.Vector3(0, 0.02, 0.02),
+                    new THREE.Vector3(side * 0.13, 0.03, 0.04),
+                    new THREE.Vector3(side * 0.28, -0.03, -0.01),
+                    new THREE.Vector3(side * 0.41, 0.01, -0.08),
+                    new THREE.Vector3(side * 0.48, 0.11, -0.12)
+                ]);
+
+                const steps = 22;
+                for (let i = 0; i <= steps; i++) {
+                    const t = i / steps;
+                    const pt = curve.getPoint(t);
+                    // Perfil de raio: grosso no meio, fino na ponta enrolada
+                    let r;
+                    if (t < 0.35) {
+                        r = 0.085 + 0.055 * Math.sin((t / 0.35) * (Math.PI / 2));
+                    } else {
+                        const k = (t - 0.35) / 0.65;
+                        r = 0.14 * (1 - k * 0.84);
+                    }
+                    const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 14), material);
+                    puff.position.copy(pt);
+                    half.add(puff);
+                }
+                return half;
+            }
+
+            /**
+             * Constrói a cartola com aba curva (LatheGeometry), copa cónica invertida,
+             * faixa roxa e faixa de brilho ciano estilizada.
+             */
+            function createTopHat(matBlack, matPurple, matCyan) {
+                const hat = new THREE.Group();
+
+                // Aba curva com borda ligeiramente virada para cima
+                const brimPoints = [
+                    new THREE.Vector2(0.0, 0.0),
+                    new THREE.Vector2(0.46, 0.0),
+                    new THREE.Vector2(0.62, 0.01),
+                    new THREE.Vector2(0.73, 0.06),
+                    new THREE.Vector2(0.76, 0.10),
+                    new THREE.Vector2(0.72, 0.12),
+                    new THREE.Vector2(0.60, 0.06),
+                    new THREE.Vector2(0.46, 0.05)
+                ];
+                const brimGeo = new THREE.LatheGeometry(brimPoints, 48);
+                const brim = new THREE.Mesh(brimGeo, matBlack);
+                brim.scale.set(1.04, 1.0, 0.96);
+                hat.add(brim);
+
+                // Copa da cartola (mais larga em cima, mais estreita na base)
+                const crown = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.55, 0.45, 0.76, 48),
+                    matBlack
+                );
+                crown.position.y = 0.42;
+                hat.add(crown);
+
+                // Rebordo superior suavizado da copa
+                const topRim = new THREE.Mesh(new THREE.TorusGeometry(0.535, 0.025, 14, 48), matBlack);
+                topRim.rotation.x = Math.PI / 2;
+                topRim.position.y = 0.79;
+                hat.add(topRim);
+
+                // Faixa roxa na base da copa
+                const band = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.486, 0.462, 0.19, 48),
+                    matPurple
+                );
+                band.position.y = 0.15;
+                hat.add(band);
+
+                // Destaque estilizado azul-ciano na parte superior da copa (como no desenho)
+                const cyanPanel = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.554, 0.492, 0.49, 28, 1, true, -0.45, 0.78),
+                    matCyan
+                );
+                cyanPanel.position.y = 0.51;
+                hat.add(cyanPanel);
+
+                // Pequena linha azul-ciano subtil na aba frontal
+                const cyanBrimAccent = new THREE.Mesh(
+                    new THREE.TorusGeometry(0.69, 0.018, 10, 24, 0.85),
+                    matCyan
+                );
+                cyanBrimAccent.rotation.x = Math.PI / 2;
+                cyanBrimAccent.rotation.z = -1.95;
+                cyanBrimAccent.position.y = 0.095;
+                hat.add(cyanBrimAccent);
+
+                return hat;
+            }
+
+            /**
+             * Constrói um sapato social preto arredondado com pequeno salto.
+             */
+            function createDressShoe(material) {
+                const shoe = new THREE.Group();
+
+                // Corpo principal do sapato
+                const body = new THREE.Mesh(new THREE.SphereGeometry(0.18, 22, 16), material);
+                body.scale.set(0.95, 0.68, 1.85);
+                body.position.set(0, 0.02, 0.12);
+                shoe.add(body);
+
+                // Ponta ligeiramente afilada e levantada
+                const toe = new THREE.Mesh(new THREE.SphereGeometry(0.12, 18, 14), material);
+                toe.scale.set(0.92, 0.55, 1.35);
+                toe.position.set(0, 0.01, 0.36);
+                toe.rotation.x = -0.18;
+                shoe.add(toe);
+
+                // Salto traseiro
+                const heel = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.14, 0.12, 18), material);
+                heel.position.set(0, -0.04, -0.10);
+                shoe.add(heel);
+
+                return shoe;
+            }
+
+            /**
+             * Constrói a mão direita aberta em gesto de boas-vindas.
+             */
+            function createOpenHand(material) {
+                const hand = new THREE.Group();
+
+                // Palma
+                const palm = new THREE.Mesh(new THREE.SphereGeometry(0.135, 20, 16), material);
+                palm.scale.set(1.15, 0.95, 0.55);
+                hand.add(palm);
+
+                // Polegar para cima
+                const thumb = createLimbSegment(
+                    new THREE.Vector3(0.02, 0.07, 0.02),
+                    new THREE.Vector3(-0.02, 0.26, 0.03),
+                    0.042,
+                    0.048,
+                    material
+                );
+                hand.add(thumb);
+
+                // Quatro dedos abertos em leque
+                const fingerAngles = [0.22, 0.06, -0.10, -0.26];
+                const fingerLengths = [0.24, 0.27, 0.25, 0.20];
+                fingerAngles.forEach((ang, idx) => {
+                    const yOff = 0.06 - idx * 0.045;
+                    const len = fingerLengths[idx];
+                    const p1 = new THREE.Vector3(-0.10, yOff, 0);
+                    const p2 = new THREE.Vector3(
+                        -0.10 - Math.cos(ang) * len,
+                        yOff + Math.sin(ang) * len,
+                        0.01
+                    );
+                    hand.add(createLimbSegment(p1, p2, 0.032, 0.038, material));
+                });
+
+                return hand;
+            }
+
+            /**
+             * Constrói a mão esquerda fechada a segurar a bengala.
+             */
+            function createClosedHand(material) {
+                const hand = new THREE.Group();
+
+                // Punho / palma fechada
+                const fist = new THREE.Mesh(new THREE.SphereGeometry(0.145, 20, 16), material);
+                fist.scale.set(1.1, 0.95, 0.95);
+                hand.add(fist);
+
+                // Quatro dedos enrolados em torno da bengala
+                for (let i = 0; i < 4; i++) {
+                    const finger = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.14, 12), material);
+                    finger.rotation.z = Math.PI / 2;
+                    finger.position.set(0.04, 0.08 - i * 0.055, 0.09);
+                    hand.add(finger);
+                }
+
+                // Polegar por cima
+                const thumb = createLimbSegment(
+                    new THREE.Vector3(-0.06, 0.09, 0.04),
+                    new THREE.Vector3(0.06, 0.13, 0.11),
+                    0.038,
+                    0.045,
+                    material
+                );
+                hand.add(thumb);
+
+                return hand;
+            }
+
+            /**
+             * Constrói a bengala de madeira com cabo em gancho (J).
+             */
+            function createWoodenCane(matWood, matTip) {
+                const cane = new THREE.Group();
+                const radius = 0.046;
+
+                // Haste principal
+                const shaftLen = 1.65;
+                const shaft = new THREE.Mesh(
+                    new THREE.CylinderGeometry(radius, radius * 0.9, shaftLen, 20),
+                    matWood
+                );
+                shaft.position.y = 0.05;
+                cane.add(shaft);
+
+                // Ponteira escura na base
+                const ferrule = new THREE.Mesh(
+                    new THREE.CylinderGeometry(radius * 0.92, radius * 0.85, 0.11, 18),
+                    matTip
+                );
+                ferrule.position.y = -shaftLen / 2 + 0.02;
+                cane.add(ferrule);
+
+                // Gancho curvo no topo (meio toro + esfera na ponta)
+                const hookRadius = 0.145;
+                const hook = new THREE.Mesh(
+                    new THREE.TorusGeometry(hookRadius, radius, 16, 28, Math.PI * 1.15),
+                    matWood
+                );
+                hook.position.set(hookRadius, shaftLen / 2 + 0.04, 0);
+                hook.rotation.z = -0.15;
+                cane.add(hook);
+
+                // Esfera de remate na extremidade do gancho
+                const endAngle = Math.PI * 1.15 - 0.15;
+                const hookTip = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.02, 16, 14), matWood);
+                hookTip.position.set(
+                    hookRadius + Math.cos(endAngle) * hookRadius,
+                    shaftLen / 2 + 0.04 + Math.sin(endAngle) * hookRadius,
+                    0
+                );
+                cane.add(hookTip);
+
+                return cane;
+            }
+
+            // =========================================================================
+            // CONFIGURAÇÃO DO ESTÚDIO, ILUMINAÇÃO E CHÃO MACIO
+            // =========================================================================
+
+            function initScene() {
+                const container = document.getElementById('canvas-container');
+
+                scene = new THREE.Scene();
+                scene.fog = new THREE.Fog(0xe7ecf4, 14, 30);
+
+                // Câmara perspetiva equilibrada
+                camera = new THREE.PerspectiveCamera(
+                    38,
+                    window.innerWidth / window.innerHeight,
+                    0.1,
+                    100
+                );
+
+                // Renderizador com antialiasing e sombras suaves PCFSoftShadowMap
+                renderer = new THREE.WebGLRenderer({
+                    antialias: true,
+                    alpha: true,
+                    powerPreference: 'high-performance'
+                });
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                renderer.outputEncoding = THREE.sRGBEncoding;
+                renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                renderer.toneMappingExposure = 1.08;
+
+                container.appendChild(renderer.domElement);
+
+                // --- Iluminação de Estúdio (3 Pontos + Ambiente Hemisférico) ---
+
+                // Luz hemisférica suave (céu frio / chão quente)
+                const hemiLight = new THREE.HemisphereLight(0xffffff, 0xd8dfe8, 0.72);
+                hemiLight.position.set(0, 12, 0);
+                scene.add(hemiLight);
+
+                // Luz principal (Key Light) com sombras suaves de alta definição
+                const keyLight = new THREE.DirectionalLight(0xfffaf2, 1.05);
+                keyLight.position.set(4.5, 8.5, 6.0);
+                keyLight.castShadow = true;
+                keyLight.shadow.mapSize.width = 2048;
+                keyLight.shadow.mapSize.height = 2048;
+                keyLight.shadow.camera.near = 1;
+                keyLight.shadow.camera.far = 22;
+                const d = 4.2;
+                keyLight.shadow.camera.left = -d;
+                keyLight.shadow.camera.right = d;
+                keyLight.shadow.camera.top = d;
+                keyLight.shadow.camera.bottom = -d;
+                keyLight.shadow.bias = -0.0004;
+                keyLight.shadow.radius = 4.5; // Suavidade extra na sombra
+                scene.add(keyLight);
+
+                // Luz de preenchimento (Fill Light) para suavizar sombras no rosto
+                const fillLight = new THREE.DirectionalLight(0xe4eeff, 0.45);
+                fillLight.position.set(-5.5, 4.0, 4.0);
+                scene.add(fillLight);
+
+                // Luz de recorte traseira (Rim Light azul-ciano) para destacar a cartola e silhueta
+                const rimLight = new THREE.DirectionalLight(0x7dd8ff, 0.65);
+                rimLight.position.set(-3.0, 6.5, -5.5);
+                scene.add(rimLight);
+
+                // --- Chão de Estúdio Macio ---
+
+                // Plano grande contínuo que recebe sombras suaves e se funde com o nevoeiro
+                const floorGeo = new THREE.CircleGeometry(28, 64);
+                const floorMat = new THREE.MeshStandardMaterial({
+                    color: 0xeef2f7,
+                    roughness: 0.92,
+                    metalness: 0.0
+                });
+                const floor = new THREE.Mesh(floorGeo, floorMat);
+                floor.rotation.x = -Math.PI / 2;
+                floor.position.y = 0;
+                floor.receiveShadow = true;
+                scene.add(floor);
+
+                // Disco de sombra de contacto subtil sob o personagem (estética de estúdio)
+                const padGeo = new THREE.CylinderGeometry(2.35, 2.55, 0.03, 64);
+                const padMat = new THREE.MeshStandardMaterial({
+                    color: 0xf6f8fb,
+                    roughness: 0.85,
+                    metalness: 0.02
+                });
+                const studioPad = new THREE.Mesh(padGeo, padMat);
+                studioPad.position.y = -0.015;
+                studioPad.receiveShadow = true;
+                scene.add(studioPad);
+
+                // --- Adicionar o Personagem ---
+                characterGroup = buildCharacter();
+                scene.add(characterGroup);
+
+                // Atualizar posição inicial da câmara
+                updateCameraTransform(true);
+
+                // Configurar eventos de rato, toque e botões
+                setupControls(container);
+                window.addEventListener('resize', onWindowResize, false);
+            }
+
+            // =========================================================================
+            // CONTROLOS DE ROTAÇÃO (ARRASTAR), ZOOM (SCROLL / PINÇA) E AUTO-ROTAÇÃO
+            // =========================================================================
+
+            function setupControls(domElement) {
+                // --- Rato ---
+                domElement.addEventListener('mousedown', (e) => {
+                    isDragging = true;
+                    lastPointerX = e.clientX;
+                    lastPointerY = e.clientY;
+                    markUserInteraction();
+                });
+
+                window.addEventListener('mousemove', (e) => {
+                    if (!isDragging) return;
+                    const dx = e.clientX - lastPointerX;
+                    const dy = e.clientY - lastPointerY;
+                    lastPointerX = e.clientX;
+                    lastPointerY = e.clientY;
+
+                    orbit.targetTheta -= dx * 0.0075;
+                    orbit.targetPhi = clamp(orbit.targetPhi - dy * 0.0065, orbit.minPhi, orbit.maxPhi);
+                    markUserInteraction();
+                });
+
+                window.addEventListener('mouseup', () => {
+                    isDragging = false;
+                });
+
+                // Zoom com a roda do rato
+                domElement.addEventListener('wheel', (e) => {
+                    e.preventDefault();
+                    const zoomFactor = e.deltaY * 0.0045;
+                    orbit.targetRadius = clamp(
+                        orbit.targetRadius + zoomFactor,
+                        orbit.minRadius,
+                        orbit.maxRadius
+                    );
+                    markUserInteraction();
+                }, { passive: false });
+
+                // --- Toque (Mobile / Tablet) ---
+                domElement.addEventListener('touchstart', (e) => {
+                    if (e.touches.length === 1) {
+                        isDragging = true;
+                        lastPointerX = e.touches[0].clientX;
+                        lastPointerY = e.touches[0].clientY;
+                    } else if (e.touches.length === 2) {
+                        isDragging = false;
+                        lastPinchDistance = getTouchDistance(e.touches);
+                    }
+                    markUserInteraction();
+                }, { passive: false });
+
+                domElement.addEventListener('touchmove', (e) => {
+                    e.preventDefault();
+                    if (e.touches.length === 1 && isDragging) {
+                        const dx = e.touches[0].clientX - lastPointerX;
+                        const dy = e.touches[0].clientY - lastPointerY;
+                        lastPointerX = e.touches[0].clientX;
+                        lastPointerY = e.touches[0].clientY;
+
+                        orbit.targetTheta -= dx * 0.009;
+                        orbit.targetPhi = clamp(orbit.targetPhi - dy * 0.0075, orbit.minPhi, orbit.maxPhi);
+                    } else if (e.touches.length === 2) {
+                        const dist = getTouchDistance(e.touches);
+                        const delta = lastPinchDistance - dist;
+                        lastPinchDistance = dist;
+                        orbit.targetRadius = clamp(
+                            orbit.targetRadius + delta * 0.018,
+                            orbit.minRadius,
+                            orbit.maxRadius
+                        );
+                    }
+                    markUserInteraction();
+                }, { passive: false });
+
+                domElement.addEventListener('touchend', (e) => {
+                    if (e.touches.length === 0) {
+                        isDragging = false;
+                    } else if (e.touches.length === 1) {
+                        isDragging = true;
+                        lastPointerX = e.touches[0].clientX;
+                        lastPointerY = e.touches[0].clientY;
+                    }
+                });
+
+                // --- Botões da Interface ---
+                const btnToggle = document.getElementById('btn-toggle-rotate');
+                const dotRotate = document.getElementById('dot-rotate');
+                btnToggle.addEventListener('click', () => {
+                    autoRotateEnabled = !autoRotateEnabled;
+                    if (autoRotateEnabled) {
+                        dotRotate.classList.remove('bg-slate-300');
+                        dotRotate.classList.add('bg-emerald-500');
+                        lastInteractionTime = 0; // Retoma imediatamente
+                    } else {
+                        dotRotate.classList.remove('bg-emerald-500');
+                        dotRotate.classList.add('bg-slate-300');
+                    }
+                });
+
+                const btnReset = document.getElementById('btn-reset');
+                btnReset.addEventListener('click', () => {
+                    orbit.targetTheta = initialOrbit.theta;
+                    orbit.targetPhi = initialOrbit.phi;
+                    orbit.targetRadius = initialOrbit.radius;
+                    markUserInteraction();
+                });
+            }
+
+            function getTouchDistance(touches) {
+                const dx = touches[0].clientX - touches[1].clientX;
+                const dy = touches[0].clientY - touches[1].clientY;
+                return Math.hypot(dx, dy);
+            }
+
+            function markUserInteraction() {
+                lastInteractionTime = performance.now() / 1000;
+            }
+
+            function clamp(val, min, max) {
+                return Math.max(min, Math.min(max, val));
+            }
+
+            function updateCameraTransform(immediate = false) {
+                const damping = immediate ? 1.0 : 0.1;
+                orbit.theta += (orbit.targetTheta - orbit.theta) * damping;
+                orbit.phi += (orbit.targetPhi - orbit.phi) * damping;
+                orbit.radius += (orbit.targetRadius - orbit.radius) * damping;
+
+                const sinPhi = Math.sin(orbit.phi);
+                camera.position.set(
+                    orbit.radius * sinPhi * Math.sin(orbit.theta),
+                    initialOrbit.targetY + orbit.radius * Math.cos(orbit.phi),
+                    orbit.radius * sinPhi * Math.cos(orbit.theta)
+                );
+                camera.lookAt(0, initialOrbit.targetY, 0);
+            }
+
+            function onWindowResize() {
+                if (!camera || !renderer) return;
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+
+            // =========================================================================
+            // CICLO DE ANIMAÇÃO PRINCIPAL
+            // =========================================================================
+
+            function animate() {
+                requestAnimationFrame(animate);
+
+                const delta = Math.min(clock.getDelta(), 0.05);
+                const elapsed = clock.getElapsedTime();
+                const nowSec = performance.now() / 1000;
+
+                // Rotação automática lenta quando o utilizador não está a interagir
+                if (autoRotateEnabled && !isDragging && (nowSec - lastInteractionTime > AUTO_ROTATE_RESUME_DELAY)) {
+                    orbit.targetTheta += AUTO_ROTATE_SPEED * delta;
+                }
+
+                // Micro-animação orgânica subtil (respiração/balanço leve) mantendo a pose icónica
+                if (characterGroup) {
+                    characterGroup.position.y = Math.sin(elapsed * 2.2) * 0.025;
+                }
+                if (headGroup) {
+                    headGroup.rotation.z = 0.16 + Math.sin(elapsed * 2.2 - 0.5) * 0.025;
+                }
+                if (leftArmGroup) {
+                    leftArmGroup.rotation.z = Math.sin(elapsed * 2.2) * 0.03;
+                }
+
+                updateCameraTransform(false);
+                renderer.render(scene, camera);
+            }
+
+            // Iniciar a cena e a animação assim que a janela terminar de carregar
+            window.onload = function () {
+                try {
+                    initScene();
+                    animate();
+                } catch (err) {
+                    console.error('Erro ao inicializar a cena 3D:', err);
+                }
+            };
+        })();
+    </script>
+</body>
+</html>
