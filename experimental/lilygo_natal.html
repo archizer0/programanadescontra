@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teatro do Inverno — Comando</title>
+<style>
+  body { font: 18px system-ui; background: #200e24; color: #ffe6ac;
+         max-width: 36rem; margin: 3rem auto; padding: 0 1rem; }
+  button { font: inherit; margin: .2rem; padding: .55rem .85rem;
+           border: 1px solid #f6c765; border-radius: .6rem;
+           background: #651c48; color: white; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  fieldset { border: 1px solid #a47742; border-radius: .8rem; }
+</style>
+
+<h1>✦ Teatro do Inverno</h1>
+<button id="connect">Ligar por Bluetooth</button>
+<p id="status" role="status">Desligado</p>
+
+<fieldset id="controls" disabled>
+  <legend>Comando de cena</legend>
+  <button data-cmd="-">← Anterior</button>
+  <button data-cmd="+">Seguinte →</button>
+  <p id="scenes"></p>
+  <button data-cmd="A">Modo automático</button>
+  <button data-cmd="M">Modo manual</button>
+</fieldset>
+
+<script>
+const service = "c7e50001-3fd6-4b61-9366-1be325c73dde";
+const characteristic = "c7e50002-3fd6-4b61-9366-1be325c73dde";
+const connect = document.querySelector("#connect");
+const controls = document.querySelector("#controls");
+const status = document.querySelector("#status");
+const scenes = document.querySelector("#scenes");
+let device, command;
+
+for (let n = 1; n <= 9; n++) {
+  const button = document.createElement("button");
+  button.textContent = n;
+  button.dataset.cmd = n;
+  button.setAttribute("aria-label", `Cena ${n}`);
+  scenes.append(button);
+}
+
+function disconnected() {
+  command = null;
+  controls.disabled = true;
+  connect.disabled = false;
+  status.textContent = "Desligado — podes voltar a ligar.";
+}
+
+connect.onclick = async () => {
+  if (!navigator.bluetooth) {
+    status.textContent = "Bluetooth indisponível nesta página. Usa Edge ou Chrome.";
+    return;
+  }
+  connect.disabled = true;
+  try {
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ name: "Teatro Natal" }],
+      optionalServices: [service]
+    });
+    device.addEventListener("gattserverdisconnected", disconnected);
+    const server = await device.gatt.connect();
+    const remote = await server.getPrimaryService(service);
+    command = await remote.getCharacteristic(characteristic);
+    controls.disabled = false;
+    status.textContent = "Ligado a Teatro Natal.";
+  } catch (error) {
+    if (device?.gatt.connected) device.gatt.disconnect();
+    disconnected();
+    status.textContent = "Não foi possível ligar: " + error.message;
+  }
+};
+
+controls.onclick = async event => {
+  const value = event.target.closest("button")?.dataset.cmd;
+  if (!value || !command || controls.disabled) return;
+  controls.disabled = true;
+  try {
+    await command.writeValueWithResponse(new TextEncoder().encode(value));
+    if (command) status.textContent = "Comando enviado: " + value;
+  } catch (error) {
+    status.textContent = "Falha no envio: " + error.message;
+  } finally {
+    controls.disabled = !command;
+  }
+};
+</script>
+</html>
