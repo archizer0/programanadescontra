@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Filtro de Emaranhado de Fios</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        html, body {
+            background-color: #000;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            width: 100%;
+            height: 100dvh;
+            overflow: hidden; /* Evita barras de scroll para o ecrã inteiro */
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+        canvas {
+            display: block;
+        }
+        /* Sliders mais confortáveis para controlo tátil em telemóveis */
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 9999px;
+            background: #2563eb;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 24px;
+            height: 24px;
+            border: none;
+            border-radius: 9999px;
+            background: #2563eb;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+        }
+    </style>
+</head>
+<body class="bg-black text-gray-800 relative w-full h-[100dvh]">
+
+    <!-- Flash visual subtil ao capturar imagem -->
+    <div id="capture-flash" class="fixed inset-0 bg-white opacity-0 pointer-events-none z-50 transition-opacity duration-200"></div>
+
+    <!-- Botão para abrir o menu - SEMPRE VISÍVEL E POR CIMA -->
+    <button id="btn-open-menu" aria-label="Abrir menu" class="fixed top-4 left-4 z-50 bg-gray-900/85 hover:bg-gray-700 active:scale-95 backdrop-blur-md p-3.5 rounded-xl shadow-2xl text-white transition-all scale-100 opacity-100 border border-gray-700/80">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+    </button>
+
+    <!-- Sidebar de Controlos (Lateral) - Responsiva para telemóveis e Translúcida -->
+    <aside id="sidebar" class="fixed top-0 left-0 h-[100dvh] w-72 max-w-[85vw] sm:w-80 bg-white/30 backdrop-blur-xl shadow-2xl p-5 sm:p-6 pt-16 sm:pt-20 flex flex-col gap-5 z-40 overflow-y-auto transition-transform duration-300 ease-in-out -translate-x-full border-r border-white/20">
+        
+        <!-- Botão para fechar o menu (X no topo) -->
+        <button id="btn-close-menu" aria-label="Fechar menu" class="absolute top-4 right-4 p-2 text-gray-600 hover:text-gray-900 bg-white/50 hover:bg-white/80 rounded-lg transition-colors">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+        </button>
+
+        <header class="pr-6 border-b border-black/10 pb-3">
+            <p class="text-sm text-gray-800 font-medium">Simulação direcional em tempo real otimizada para telemóveis.</p>
+        </header>
+
+        <div class="space-y-3">
+            <button id="btn-toggle" class="w-full bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-semibold py-3.5 px-4 rounded-xl transition-all flex items-center justify-center gap-2 shadow-md">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                <span id="btn-text">Iniciar Câmara</span>
+            </button>
+
+            <button id="btn-switch-cam" class="w-full bg-white/40 hover:bg-white/60 active:scale-[0.98] text-gray-800 font-medium py-3 px-4 rounded-xl transition-all flex items-center justify-center gap-2 shadow-sm border border-white/50">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                <span>Alternar Câmara</span>
+            </button>
+
+            <!-- Seletor de Modo de Visualização -->
+            <button id="btn-mode" class="w-full bg-purple-600 hover:bg-purple-700 active:scale-[0.98] text-white font-semibold py-3 px-4 rounded-xl transition-all flex items-center justify-center gap-2 shadow-md">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"></path></svg>
+                <span id="val-mode">Modo: Normal 🎨</span>
+            </button>
+        </div>
+
+        <div class="space-y-5">
+            <h3 class="text-md font-bold text-gray-800 border-b border-black/10 pb-1">Ajustes do Emaranhado</h3>
+            
+            <!-- Densidade (Restringida até 17000 fios) -->
+            <div>
+                <div class="flex justify-between text-sm mb-2 text-gray-800 font-medium">
+                    <label for="density">Densidade</label>
+                    <span id="val-density">17000</span>
+                </div>
+                <input type="range" id="density" min="1000" max="17000" step="1000" value="17000" class="w-full h-2.5 bg-black/15 rounded-lg appearance-none cursor-pointer">
+            </div>
+
+            <!-- Comprimento do Segmento (Entre 8 e 16 px) -->
+            <div>
+                <div class="flex justify-between text-sm mb-2 text-gray-800 font-medium">
+                    <label for="length">Comprimento</label>
+                    <span id="val-length">8 px</span>
+                </div>
+                <input type="range" id="length" min="8" max="16" step="1" value="8" class="w-full h-2.5 bg-black/15 rounded-lg appearance-none cursor-pointer">
+            </div>
+
+            <!-- Parâmetros fixos para consistência em telemóveis -->
+            <div class="text-xs text-gray-700 bg-white/35 border border-white/40 rounded-lg px-3 py-2 flex justify-between">
+                <span>Espessura: <strong>1 px</strong></span>
+                <span>Limpeza: <strong>5%</strong></span>
+            </div>
+        </div>
+        
+        <div id="status-msg" class="mt-auto text-sm text-center text-amber-900 hidden bg-amber-100/75 backdrop-blur-md p-3 rounded-lg border border-amber-200/50">
+            A aguardar permissão...
+        </div>
+    </aside>
+
+    <!-- Botão de Captura Grande e Sem Texto (Otimizado para polegar no telemóvel) -->
+    <button id="btn-download" aria-label="Gravar Imagem" style="bottom: max(1.75rem, env(safe-area-inset-bottom));" class="fixed left-1/2 -translate-x-1/2 z-30 w-20 h-20 rounded-full bg-emerald-600/90 hover:bg-emerald-500 active:scale-90 text-white shadow-2xl border-4 border-white/80 backdrop-blur-md flex items-center justify-center transition-all">
+        <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path>
+        </svg>
+    </button>
+
+    <!-- Área Principal de Visualização (Ecrã Inteiro) -->
+    <div id="placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-gray-400 bg-gray-900 z-0 px-6 text-center">
+        <svg class="w-24 h-24 mb-4 opacity-40" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+        <p class="text-lg sm:text-xl font-light">Abra o menu para iniciar a câmara</p>
+    </div>
+
+    <canvas id="output-canvas" class="absolute inset-0 w-full h-full z-10"></canvas>
+
+    <!-- Elementos de processamento ocultos -->
+    <video id="webcam" autoplay playsinline class="hidden"></video>
+    <canvas id="processing-canvas" class="hidden"></canvas>
+
+    <script>
+        // DOM Elements
+        const video = document.getElementById('webcam');
+        const outputCanvas = document.getElementById('output-canvas');
+        const outputCtx = outputCanvas.getContext('2d', { alpha: false });
+        const procCanvas = document.getElementById('processing-canvas');
+        const procCtx = procCanvas.getContext('2d', { willReadFrequently: true });
+        
+        const btnToggle = document.getElementById('btn-toggle');
+        const btnText = document.getElementById('btn-text');
+        const btnSwitchCam = document.getElementById('btn-switch-cam');
+        const btnMode = document.getElementById('btn-mode');
+        const valMode = document.getElementById('val-mode');
+        const btnDownload = document.getElementById('btn-download');
+        const captureFlash = document.getElementById('capture-flash');
+        const statusMsg = document.getElementById('status-msg');
+        const placeholder = document.getElementById('placeholder');
+        
+        const sidebar = document.getElementById('sidebar');
+        const btnOpenMenu = document.getElementById('btn-open-menu');
+        const btnCloseMenu = document.getElementById('btn-close-menu');
+
+        // Controles de Input (apenas densidade e comprimento)
+        const inputs = {
+            density: document.getElementById('density'),
+            length: document.getElementById('length')
+        };
+        const values = {
+            density: document.getElementById('val-density'),
+            length: document.getElementById('val-length')
+        };
+
+        // Parâmetros fixos solicitados para a versão mobile
+        const MAX_DENSITY = 17000;
+        const FIXED_THICKNESS = 1;
+        const FIXED_FADE = 0.05; // 5%
+
+        // Estado
+        let isPlaying = false;
+        let stream = null;
+        let animationFrameId = null;
+        let useFrontCamera = true;
+        
+        // Modos de visualização: 'normal', 'clara', 'psicadelica'
+        let currentMode = 'normal';
+        const modes = ['normal', 'clara', 'psicadelica'];
+        const modeLabels = {
+            normal: 'Modo: Normal 🎨',
+            clara: 'Modo: Clara ☀️',
+            psicadelica: 'Modo: Psicadélico 🌀'
+        };
+
+        // Resolução interna dinâmica para manter a proporção em telemóveis (vertical/horizontal)
+        const TARGET_PROC_PIXELS = 76800; // ~320x240 para boa fluidez em dispositivos móveis
+        let procWidth = 320;
+        let procHeight = 240;
+        let currentDpr = 1;
+
+        // Ajustar visualização para ecrã inteiro (adaptado a portrait e landscape)
+        function resizeCanvas() {
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+            // Limitar DPR a 2 para garantir fluidez e nitidez em ecrãs móveis de alta densidade
+            currentDpr = Math.min(window.devicePixelRatio || 1, 2);
+
+            outputCanvas.width = Math.round(vw * currentDpr);
+            outputCanvas.height = Math.round(vh * currentDpr);
+
+            // Ajustar resolução de processamento à mesma proporção do ecrã
+            const scale = Math.sqrt(TARGET_PROC_PIXELS / (vw * vh));
+            procWidth = Math.max(120, Math.round(vw * scale));
+            procHeight = Math.max(120, Math.round(vh * scale));
+            procCanvas.width = procWidth;
+            procCanvas.height = procHeight;
+            
+            // Preencher com branco ao redimensionar
+            outputCtx.fillStyle = '#ffffff';
+            outputCtx.fillRect(0, 0, outputCanvas.width, outputCanvas.height);
+        }
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 200));
+        resizeCanvas();
+
+        // Atualizar Labels
+        Object.keys(inputs).forEach(key => {
+            inputs[key].addEventListener('input', (e) => {
+                const suffix = key === 'length' ? ' px' : '';
+                values[key].innerText = e.target.value + suffix;
+            });
+        });
+
+        // Alternar Menu
+        btnOpenMenu.addEventListener('click', () => {
+            sidebar.classList.remove('-translate-x-full');
+            // Ocultar o botão "abrir" quando o menu está aberto para não sobrepor
+            btnOpenMenu.classList.add('opacity-0', 'pointer-events-none');
+        });
+
+        btnCloseMenu.addEventListener('click', () => {
+            sidebar.classList.add('-translate-x-full');
+            // Reexibir o botão "abrir" quando o menu está fechado
+            btnOpenMenu.classList.remove('opacity-0', 'pointer-events-none');
+        });
+
+        // Iniciar/Parar Webcam
+        btnToggle.addEventListener('click', async () => {
+            if (isPlaying) {
+                stopWebcam();
+            } else {
+                startWebcam();
+            }
+        });
+
+        // Alternar entre câmara frontal e traseira
+        btnSwitchCam.addEventListener('click', () => {
+            useFrontCamera = !useFrontCamera;
+            if (isPlaying) {
+                stopWebcam();
+                // Pequeno atraso para garantir que o hardware da câmara é libertado antes de reiniciar
+                setTimeout(() => {
+                    startWebcam();
+                }, 300);
+            } else {
+                startWebcam(); // Se estiver desligada, liga diretamente na orientação correta
+            }
+        });
+
+        // Alternar Modos de Cor
+        btnMode.addEventListener('click', () => {
+            const currentIndex = modes.indexOf(currentMode);
+            currentMode = modes[(currentIndex + 1) % modes.length];
+            valMode.innerText = modeLabels[currentMode];
+        });
+
+        // Gravar/Descarregar Imagem com feedback visual
+        btnDownload.addEventListener('click', () => {
+            // Breve flash no ecrã para confirmar a captura
+            captureFlash.classList.remove('opacity-0');
+            captureFlash.classList.add('opacity-70');
+            setTimeout(() => {
+                captureFlash.classList.remove('opacity-70');
+                captureFlash.classList.add('opacity-0');
+            }, 150);
+
+            const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+            const dataUrl = outputCanvas.toDataURL('image/png');
+            
+            const link = document.createElement('a');
+            link.download = `captura-fios-${timestamp}.png`;
+            link.href = dataUrl;
+            link.click();
+        });
+
+        async function startWebcam() {
+            // Verificação crítica de suporte à API da câmara
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                statusMsg.classList.remove('hidden');
+                statusMsg.classList.replace('text-amber-600', 'text-red-600');
+                statusMsg.classList.replace('bg-amber-50', 'bg-red-50');
+                statusMsg.classList.replace('border-amber-200', 'border-red-200');
+                statusMsg.innerText = "Erro: A câmara não é suportada ou o site não está num ambiente seguro (HTTPS).";
+                return;
+            }
+
+            statusMsg.classList.remove('hidden');
+            statusMsg.classList.replace('text-red-600', 'text-amber-600');
+            statusMsg.classList.replace('bg-red-50', 'bg-amber-50');
+            statusMsg.classList.replace('border-red-200', 'border-amber-200');
+            statusMsg.innerText = "A aguardar permissão da câmara...";
+            
+            try {
+                // Resolução mais alta (720p) para que a qualidade em fullscreen seja melhor
+                stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: useFrontCamera ? 'user' : 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }, 
+                    audio: false 
+                });
+                video.srcObject = stream;
+                
+                // Correção: Uso de 'onloadeddata' e await play() para prevenir falhas no início
+                video.onloadeddata = async () => {
+                    try {
+                        await video.play();
+                        isPlaying = true;
+                        btnToggle.classList.replace('bg-blue-600', 'bg-red-600');
+                        btnToggle.classList.replace('hover:bg-blue-700', 'hover:bg-red-700');
+                        btnText.innerText = "Desativar Câmara";
+                        statusMsg.classList.add('hidden');
+                        placeholder.classList.add('hidden');
+                        
+                        // Limpar canvas inicial
+                        outputCtx.fillStyle = '#ffffff';
+                        outputCtx.fillRect(0, 0, outputCanvas.width, outputCanvas.height);
+                        
+                        renderLoop();
+                    } catch (playError) {
+                        console.error("Erro ao reproduzir vídeo: ", playError);
+                        statusMsg.innerText = "Erro ao iniciar o feed automaticamente. Clique novamente.";
+                        statusMsg.classList.remove('hidden');
+                    }
+                };
+            } catch (err) {
+                console.error("Erro ao aceder à câmara: ", err);
+                statusMsg.classList.remove('hidden');
+                statusMsg.classList.replace('text-amber-600', 'text-red-600');
+                statusMsg.classList.replace('bg-amber-50', 'bg-red-50');
+                statusMsg.classList.replace('border-amber-200', 'border-red-200');
+                statusMsg.innerText = "Erro: Permissão negada ou câmara indisponível.";
+            }
+        }
+
+        function stopWebcam() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+            video.srcObject = null;
+            isPlaying = false;
+            cancelAnimationFrame(animationFrameId);
+            
+            btnToggle.classList.replace('bg-red-600', 'bg-blue-600');
+            btnToggle.classList.replace('hover:bg-red-700', 'hover:bg-blue-700');
+            btnText.innerText = "Iniciar Câmara";
+            placeholder.classList.remove('hidden');
+        }
+
+        // --- Funções de Processamento de Imagem ---
+
+        // Converte RGB para HSL (útil para criar cores vibrantes)
+        function rgbToHsl(r, g, b) {
+            r /= 255, g /= 255, b /= 255;
+            let max = Math.max(r, g, b), min = Math.min(r, g, b);
+            let h, s, l = (max + min) / 2;
+            if (max == min) {
+                h = s = 0; 
+            } else {
+                let d = max - min;
+                s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+                switch (max) {
+                    case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+                    case g: h = (b - r) / d + 2; break;
+                    case b: h = (r - g) / d + 4; break;
+                }
+                h /= 6;
+            }
+            return [h * 360, s * 100, l * 100];
+        }
+
+        // Pega na cor original e "simplifica" de acordo com o modo escolhido
+        function getVividColor(r, g, b) {
+            // Se for muito escuro, desenhar como "fio preto/sombra" para dar definição
+            if (r < 40 && g < 40 && b < 40) {
+                return 'rgba(20, 20, 30, 0.85)';
+            }
+            // Se for muito claro, ignorar ou desenhar fio cinza claro
+            if (r > 230 && g > 230 && b > 230) {
+                 return 'rgba(210, 210, 210, 0.35)';
+            }
+
+            const [h, s, l] = rgbToHsl(r, g, b);
+
+            if (currentMode === 'normal') {
+                // Modo Normal (Vibrante Original)
+                const simplifiedHue = Math.floor(h / 20) * 20;
+                const vividSaturation = Math.min(100, s * 1.5 + 40); 
+                const enhancedLightness = l < 50 ? Math.max(10, l - 10) : Math.min(90, l + 10);
+                return `hsla(${simplifiedHue}, ${vividSaturation}%, ${enhancedLightness}%, 0.8)`;
+                
+            } else if (currentMode === 'clara') {
+                // Modo Clara (Tons Pastel muito Luminosos)
+                const simplifiedHue = Math.floor(h / 25) * 25;
+                const pastelSaturation = Math.min(100, s * 1.1 + 30);
+                const lightLightness = Math.max(75, l * 0.4 + 50); // Força um brilho pastel elevado
+                return `hsla(${simplifiedHue}, ${pastelSaturation}%, ${lightLightness}%, 0.85)`;
+                
+            } else if (currentMode === 'psicadelica') {
+                // Modo Psicadélico (Cores Néon Fluorescentes Dinâmicas)
+                // Shift fluído de matriz de cor com base no tempo de execução para vibração néon contínua
+                const timeShift = (Date.now() / 45) % 360;
+                const psychedelicHue = Math.floor((h + timeShift) % 360);
+                const neonSaturation = 100; // Saturação néon total
+                const neonLightness = 55;   // Luminosidade ideal para simular luz néon emissiva
+                return `hsla(${psychedelicHue}, ${neonSaturation}%, ${neonLightness}%, 0.9)`;
+            }
+        }
+
+        function renderLoop() {
+            if (!isPlaying) return;
+
+            // Aguardar até que as dimensões reais do vídeo estejam disponíveis
+            if (!video.videoWidth || !video.videoHeight) {
+                animationFrameId = requestAnimationFrame(renderLoop);
+                return;
+            }
+
+            // 1. Capturar frame com recorte proporcional (efeito cover) para não distorcer em telemóveis
+            const videoAspect = video.videoWidth / video.videoHeight;
+            const procAspect = procWidth / procHeight;
+            let sx = 0, sy = 0, sw = video.videoWidth, sh = video.videoHeight;
+
+            if (videoAspect > procAspect) {
+                sw = video.videoHeight * procAspect;
+                sx = (video.videoWidth - sw) / 2;
+            } else {
+                sh = video.videoWidth / procAspect;
+                sy = (video.videoHeight - sh) / 2;
+            }
+
+            procCtx.save();
+            // Espelhar horizontalmente apenas na câmara frontal para uso natural em telemóvel
+            if (useFrontCamera) {
+                procCtx.translate(procWidth, 0);
+                procCtx.scale(-1, 1);
+            }
+            procCtx.drawImage(video, sx, sy, sw, sh, 0, 0, procWidth, procHeight);
+            procCtx.restore();
+
+            const imgData = procCtx.getImageData(0, 0, procWidth, procHeight);
+            const data = imgData.data;
+
+            // 2. Efeito de desvanecimento (Fade) fixo em 5% no Canvas de Saída
+            outputCtx.fillStyle = `rgba(255, 255, 255, ${FIXED_FADE})`;
+            outputCtx.fillRect(0, 0, outputCanvas.width, outputCanvas.height);
+
+            // Parâmetros (densidade limitada a 17000, comprimento entre 8 e 16, espessura fixa em 1)
+            const density = Math.min(MAX_DENSITY, parseInt(inputs.density.value));
+            const baseLength = parseFloat(inputs.length.value) * currentDpr;
+            outputCtx.lineWidth = FIXED_THICKNESS * currentDpr;
+            outputCtx.lineCap = 'round';
+
+            // Escala entre o processamento e a saída
+            const scaleX = outputCanvas.width / procWidth;
+            const scaleY = outputCanvas.height / procHeight;
+
+            // 3. Amostragem em massa (desenhar N segmentos por frame)
+            for (let i = 0; i < density; i++) {
+                // Escolher um ponto aleatório
+                const rx = Math.floor(Math.random() * (procWidth - 2)) + 1;
+                const ry = Math.floor(Math.random() * (procHeight - 2)) + 1;
+
+                const idx = (ry * procWidth + rx) * 4;
+                const r = data[idx];
+                const g = data[idx + 1];
+                const b = data[idx + 2];
+
+                // Função auxiliar para luminosidade de um vizinho
+                const getLum = (offset) => {
+                    return 0.299 * data[idx + offset] + 0.587 * data[idx + offset + 1] + 0.114 * data[idx + offset + 2];
+                };
+
+                // Calcular o Gradiente (Sobel simplificado)
+                const lumLeft = getLum(-4);
+                const lumRight = getLum(4);
+                const lumTop = getLum(-procWidth * 4);
+                const lumBottom = getLum(procWidth * 4);
+
+                const dx = lumRight - lumLeft;
+                const dy = lumBottom - lumTop;
+                
+                // Força da borda (se for zona lisa, força é perto de 0)
+                const magnitude = Math.sqrt(dx * dx + dy * dy);
+
+                // O ângulo perpendicular ao gradiente (abraça a forma)
+                let angle = Math.atan2(dy, dx) + Math.PI / 2;
+
+                // Desvio orgânico para manter o aspeto de emaranhado
+                if (magnitude < 15) {
+                    angle += (Math.random() - 0.5) * Math.PI; // Caos total em zonas planas
+                } else {
+                    angle += (Math.random() - 0.5) * 0.3;     // Ligeiro tremor nas bordas
+                }
+
+                // Variação orgânica no comprimento
+                const length = baseLength * (0.5 + Math.random());
+
+                // Obter Cor
+                outputCtx.strokeStyle = getVividColor(r, g, b);
+
+                // Posição no canvas final
+                const outX = rx * scaleX;
+                const outY = ry * scaleY;
+
+                // Desenhar o segmento
+                const startX = outX - Math.cos(angle) * (length / 2);
+                const startY = outY - Math.sin(angle) * (length / 2);
+                const endX = outX + Math.cos(angle) * (length / 2);
+                const endY = outY + Math.sin(angle) * (length / 2);
+
+                outputCtx.beginPath();
+                outputCtx.moveTo(startX, startY);
+                outputCtx.lineTo(endX, endY);
+                outputCtx.stroke();
+            }
+
+            animationFrameId = requestAnimationFrame(renderLoop);
+        }
+    </script>
+</body>
+</html>
