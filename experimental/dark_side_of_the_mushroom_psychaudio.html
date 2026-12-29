@@ -1,0 +1,4301 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>2026 → 2027 • Feliz Ano Novo Psicadélico</title>
+
+    <!-- Tailwind CSS para layout responsivo e utilitários -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Modak (voluptuosa, inchada e orgânica estilo Robert Crumb) e Shrikhand (retro anos 60) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Modak&family=Shrikhand&display=swap" rel="stylesheet">
+
+    <!-- MediaPipe Hands para deteção de gestos das mãos em tempo real via webcam (carregamento não-bloqueante) -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous" async></script>
+
+    <!-- Spotify Embed IFrame API para reprodução em loop da faixa -->
+    <script src="https://open.spotify.com/embed/iframe-api/v1" async></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #160024;
+            color: #fff9e6;
+            font-family: 'Shrikhand', cursive;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* Camadas de Canvas ocupam 100% do ecrã */
+        #liquid-canvas,
+        #particles-canvas,
+        #figures-canvas,
+        #hand-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            pointer-events: none;
+        }
+
+        #liquid-canvas {
+            z-index: 1;
+        }
+
+        /* Raios psicadélicos giratórios subtis */
+        #sunburst {
+            position: fixed;
+            inset: -50%;
+            width: 200%;
+            height: 200%;
+            z-index: 2;
+            pointer-events: none;
+            background: repeating-conic-gradient(
+                from 0deg,
+                rgba(255, 0, 153, 0.08) 0deg 10deg,
+                rgba(238, 255, 0, 0.05) 10deg 20deg,
+                rgba(0, 245, 255, 0.07) 20deg 30deg
+            );
+            mix-blend-mode: screen;
+            animation: spinRays 48s linear infinite;
+            opacity: 0.65;
+        }
+
+        @keyframes spinRays {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        /* Vinheta de projetor líquido anos 60 */
+        .psychedelic-vignette {
+            position: fixed;
+            inset: 0;
+            z-index: 2;
+            pointer-events: none;
+            background: radial-gradient(
+                circle at center,
+                transparent 42%,
+                rgba(22, 0, 36, 0.42) 82%,
+                rgba(12, 0, 20, 0.82) 100%
+            );
+        }
+
+        #particles-canvas {
+            z-index: 3;
+        }
+
+        /* Figuras psicadélicas manipuláveis (sempre atrás do lettering central) */
+        #figures-canvas {
+            z-index: 4;
+        }
+
+        /* Contentor principal do Lettering SVG (em primeiro plano sobre as figuras surreais) */
+        #stage-wrapper {
+            position: fixed;
+            inset: 0;
+            z-index: 5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem 1rem 5.5rem 1rem;
+            cursor: crosshair;
+        }
+
+        /* Esqueleto wireframe das mãos sempre visível por cima */
+        #hand-canvas {
+            z-index: 6;
+        }
+
+        #webcam-video {
+            display: none;
+        }
+
+        /* SVG do lettering estilo Robert Crumb */
+        #crumb-svg {
+            width: min(94vw, 980px);
+            height: min(62vh, 520px);
+            overflow: visible;
+            filter: drop-shadow(0 14px 28px rgba(18, 0, 31, 0.65));
+            pointer-events: none;
+        }
+
+        .crumb-font {
+            font-family: 'Modak', 'Shrikhand', cursive;
+            font-weight: 400;
+            letter-spacing: 0.02em;
+        }
+
+        .crumb-shadow-3d {
+            fill: #12001f;
+            stroke: #12001f;
+            stroke-linejoin: round;
+            stroke-linecap: round;
+        }
+
+        .crumb-mid-outline {
+            fill: none;
+            stroke: #ff0099;
+            stroke-linejoin: round;
+            stroke-linecap: round;
+        }
+
+        .crumb-main-fill {
+            stroke: #12001f;
+            stroke-linejoin: round;
+            stroke-linecap: round;
+            paint-order: stroke fill;
+        }
+
+        .crumb-highlight {
+            fill: none;
+            stroke: rgba(255, 255, 255, 0.68);
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            stroke-dasharray: 22 46;
+            pointer-events: none;
+        }
+
+        /* Indicadores de fase no topo */
+        .phase-pill {
+            background: rgba(22, 0, 36, 0.72);
+            border: 2px solid rgba(255, 255, 255, 0.22);
+            color: rgba(255, 249, 230, 0.7);
+            transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+            backdrop-filter: blur(8px);
+        }
+
+        .phase-pill.active {
+            background: linear-gradient(135deg, #ff0099, #ff5500);
+            border-color: #eeff00;
+            color: #12001f;
+            transform: scale(1.08);
+            box-shadow: 0 0 18px rgba(238, 255, 0, 0.55);
+        }
+
+        /* Botões psicadélicos Day-Glo */
+        .psy-btn {
+            background: linear-gradient(135deg, #2a0047, #160024);
+            border: 2.5px solid #00f5ff;
+            color: #fff9e6;
+            box-shadow: 0 4px 0 #12001f, 0 0 16px rgba(0, 245, 255, 0.35);
+            transition: transform 0.16s ease, box-shadow 0.2s ease, background 0.25s ease, border-color 0.25s ease;
+            cursor: pointer;
+        }
+
+        .psy-btn:hover {
+            transform: translateY(-2px) scale(1.03);
+            box-shadow: 0 6px 0 #12001f, 0 0 24px rgba(238, 255, 0, 0.55);
+            border-color: #eeff00;
+        }
+
+        .psy-btn:active {
+            transform: translateY(2px) scale(0.98);
+            box-shadow: 0 1px 0 #12001f;
+        }
+
+        .psy-btn.audio-active {
+            background: linear-gradient(135deg, #ff0099, #ff5500);
+            border-color: #eeff00;
+            color: #12001f;
+            box-shadow: 0 4px 0 #12001f, 0 0 24px rgba(255, 0, 153, 0.7);
+        }
+
+        .psy-btn.cam-active {
+            background: linear-gradient(135deg, #39ff14, #00f5ff);
+            border-color: #eeff00;
+            color: #12001f;
+            box-shadow: 0 4px 0 #12001f, 0 0 24px rgba(57, 255, 20, 0.7);
+        }
+
+        /* Barras do equalizador dentro do botão de som */
+        .eq-bar {
+            width: 3px;
+            height: 8px;
+            border-radius: 999px;
+            background: currentColor;
+            transition: height 0.08s ease;
+        }
+
+        /* Slider Trip personalizado */
+        .psy-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 8px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #00f5ff, #39ff14, #eeff00, #ff0099);
+            border: 1.5px solid #12001f;
+            outline: none;
+            cursor: pointer;
+        }
+
+        .psy-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #eeff00;
+            border: 2.5px solid #12001f;
+            box-shadow: 0 0 12px #eeff00;
+            cursor: pointer;
+        }
+
+        .psy-slider::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #eeff00;
+            border: 2.5px solid #12001f;
+            box-shadow: 0 0 12px #eeff00;
+            cursor: pointer;
+        }
+
+        /* Toast de estado flutuante (substitui qualquer alert) */
+        #status-toast {
+            position: fixed;
+            top: 4.4rem;
+            left: 50%;
+            transform: translateX(-50%) translateY(-16px);
+            z-index: 30;
+            background: rgba(22, 0, 36, 0.9);
+            border: 2px solid #eeff00;
+            color: #eeff00;
+            box-shadow: 0 6px 22px rgba(0, 0, 0, 0.6), 0 0 18px rgba(255, 0, 153, 0.45);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            backdrop-filter: blur(8px);
+        }
+
+        #status-toast.visible {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* Gaveta lateral do Guia de Gestos */
+        #gesture-drawer {
+            position: fixed;
+            top: 4.6rem;
+            right: 0.75rem;
+            z-index: 25;
+            width: min(92vw, 310px);
+            max-height: calc(100vh - 10.5rem);
+            overflow-y: auto;
+            background: rgba(22, 0, 36, 0.88);
+            border: 2.5px solid #00f5ff;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65), 0 0 22px rgba(0, 245, 255, 0.3);
+            backdrop-filter: blur(12px);
+            transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s ease;
+        }
+
+        #gesture-drawer.closed {
+            transform: translateX(calc(100% + 1.5rem));
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .gesture-card {
+            background: rgba(42, 0, 71, 0.72);
+            border: 1.5px solid rgba(0, 245, 255, 0.35);
+            border-radius: 0.85rem;
+            transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+        }
+
+        .gesture-card:hover {
+            transform: translateY(-2px);
+            border-color: #eeff00;
+            background: rgba(255, 0, 153, 0.28);
+        }
+
+        .gesture-card.active-gesture {
+            border-color: #39ff14;
+            background: rgba(57, 255, 20, 0.25);
+            box-shadow: 0 0 14px rgba(57, 255, 20, 0.65);
+            transform: scale(1.04);
+        }
+
+        /* Seletor dos 4 esquemas cromáticos psicadélicos */
+        .palette-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.32rem 0.58rem;
+            border-radius: 999px;
+            background: rgba(22, 0, 36, 0.72);
+            border: 1.8px solid rgba(255, 255, 255, 0.22);
+            color: rgba(255, 249, 230, 0.84);
+            font-size: 0.7rem;
+            line-height: 1;
+            cursor: pointer;
+            transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+        }
+
+        .palette-chip:hover {
+            transform: translateY(-1px) scale(1.04);
+            border-color: #eeff00;
+        }
+
+        .palette-chip.active {
+            border-color: #ffffff;
+            background: rgba(255, 255, 255, 0.16);
+            color: #ffffff;
+            box-shadow: 0 0 14px rgba(255, 255, 255, 0.45);
+            transform: scale(1.06);
+        }
+
+        .palette-swatch {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            border: 1.5px solid #12001f;
+            flex-shrink: 0;
+        }
+
+        /* Leitor discreto do Spotify em loop no canto superior esquerdo */
+        #spotify-dock {
+            position: fixed;
+            top: 0.75rem;
+            left: 0.75rem;
+            z-index: 24;
+            width: min(86vw, 276px);
+            background: rgba(22, 0, 36, 0.84);
+            border: 2px solid rgba(255, 0, 153, 0.72);
+            border-radius: 1rem;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.58), 0 0 16px rgba(255, 0, 153, 0.28);
+            backdrop-filter: blur(10px);
+            overflow: hidden;
+            transition: width 0.25s ease, opacity 0.25s ease;
+        }
+
+        #spotify-dock.minimized {
+            width: auto;
+        }
+
+        #spotify-embed-wrap {
+            transition: max-height 0.25s ease, opacity 0.2s ease;
+            max-height: 92px;
+            opacity: 1;
+            overflow: hidden;
+        }
+
+        #spotify-dock.minimized #spotify-embed-wrap {
+            max-height: 0;
+            opacity: 0;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Camada 1: Projeção Líquida Psicadélica Day-Glo (WebGL com fallback 2D) -->
+    <canvas id="liquid-canvas" aria-hidden="true"></canvas>
+
+    <!-- Camada 2: Raios psicadélicos e vinheta de projetor -->
+    <div id="sunburst" aria-hidden="true"></div>
+    <div class="psychedelic-vignette" aria-hidden="true"></div>
+
+    <!-- Camada 3: Partículas Day-Glo reativas -->
+    <canvas id="particles-canvas" aria-hidden="true"></canvas>
+
+    <!-- Camada 4: Figuras psicadélicas invocadas por gestos (sempre atrás do lettering central) -->
+    <canvas id="figures-canvas" aria-hidden="true"></canvas>
+
+    <!-- Vídeo oculto da webcam para processamento MediaPipe -->
+    <video id="webcam-video" playsinline muted></video>
+
+    <!-- Indicador de Fases no topo -->
+    <header class="fixed top-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full">
+        <span data-phase="0" class="phase-pill active px-3 py-1 rounded-full text-xs sm:text-sm tracking-wide">2026</span>
+        <span class="text-[#eeff00] text-xs opacity-80">✦</span>
+        <span data-phase="1" class="phase-pill px-3 py-1 rounded-full text-xs sm:text-sm tracking-wide">2027</span>
+        <span class="text-[#eeff00] text-xs opacity-80">✦</span>
+        <span data-phase="2" class="phase-pill px-3 py-1 rounded-full text-xs sm:text-sm tracking-wide whitespace-nowrap">Feliz Ano Novo</span>
+    </header>
+
+    <!-- Leitor Discreto Spotify em Loop -->
+    <aside id="spotify-dock" aria-label="Leitor Spotify em loop">
+        <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 text-[11px] text-[#eeff00]">
+            <span class="flex items-center gap-1.5 truncate">
+                <span aria-hidden="true">♫</span>
+                <span>Spotify • Loop</span>
+            </span>
+            <button id="btn-spotify-toggle" type="button" aria-label="Minimizar ou expandir leitor Spotify" class="w-5 h-5 rounded-full bg-white/10 hover:bg-[#ff0099] text-white text-[10px] flex items-center justify-center transition">▾</button>
+        </div>
+        <div id="spotify-embed-wrap" class="px-1.5 pb-1.5">
+            <div id="spotify-embed-container"></div>
+        </div>
+    </aside>
+
+    <!-- Notificação Toast flutuante -->
+    <div id="status-toast" role="status" aria-live="polite" class="px-4 py-2 rounded-full text-xs sm:text-sm text-center max-w-[90vw]"></div>
+
+    <!-- Camada 5: Palco Central com Lettering Voluptuoso estilo Robert Crumb -->
+    <main id="stage-wrapper" aria-label="Palco psicadélico interativo">
+        <svg id="crumb-svg" viewBox="0 0 1000 560" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="2026 transforma-se em 2027 e dissolve-se em Feliz Ano Novo">
+            <defs>
+                <!-- Filtro líquido de metamorfose (derretimento psicadélico) -->
+                <filter id="liquid-morph-filter" x="-25%" y="-25%" width="150%" height="150%">
+                    <feTurbulence id="turb-filter" type="fractalNoise" baseFrequency="0.012 0.018" numOctaves="3" seed="7" result="noise" />
+                    <feDisplacementMap id="disp-filter" in="SourceGraphic" in2="noise" scale="0" xChannelSelector="R" yChannelSelector="G" />
+                </filter>
+
+                <!-- Gradiente Day-Glo animado para 2026 -->
+                <linearGradient id="grad-2026" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#eeff00">
+                        <animate attributeName="stop-color" values="#eeff00;#ff5500;#ff0099;#00f5ff;#eeff00" dur="7s" repeatCount="indefinite" />
+                    </stop>
+                    <stop offset="50%" stop-color="#ff0099">
+                        <animate attributeName="stop-color" values="#ff0099;#00f5ff;#39ff14;#eeff00;#ff0099" dur="7s" repeatCount="indefinite" />
+                    </stop>
+                    <stop offset="100%" stop-color="#00f5ff">
+                        <animate attributeName="stop-color" values="#00f5ff;#39ff14;#eeff00;#ff5500;#00f5ff" dur="7s" repeatCount="indefinite" />
+                    </stop>
+                </linearGradient>
+
+                <!-- Gradiente Day-Glo animado para 2027 -->
+                <linearGradient id="grad-2027" x1="100%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#39ff14">
+                        <animate attributeName="stop-color" values="#39ff14;#00f5ff;#ff0099;#eeff00;#39ff14" dur="6s" repeatCount="indefinite" />
+                    </stop>
+                    <stop offset="50%" stop-color="#eeff00">
+                        <animate attributeName="stop-color" values="#eeff00;#ff0099;#ff5500;#39ff14;#eeff00" dur="6s" repeatCount="indefinite" />
+                    </stop>
+                    <stop offset="100%" stop-color="#ff0099">
+                        <animate attributeName="stop-color" values="#ff0099;#ff5500;#eeff00;#00f5ff;#ff0099" dur="6s" repeatCount="indefinite" />
+                    </stop>
+                </linearGradient>
+
+                <!-- Gradiente Day-Glo para Feliz Ano Novo -->
+                <linearGradient id="grad-feliz" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#ff0099">
+                        <animate attributeName="stop-color" values="#ff0099;#eeff00;#00f5ff;#39ff14;#ff0099" dur="8s" repeatCount="indefinite" />
+                    </stop>
+                    <stop offset="35%" stop-color="#eeff00">
+                        <animate attributeName="stop-color" values="#eeff00;#39ff14;#ff5500;#ff0099;#eeff00" dur="8s" repeatCount="indefinite" />
+                    </stop>
+                    <stop offset="70%" stop-color="#00f5ff">
+                        <animate attributeName="stop-color" values="#00f5ff;#ff0099;#eeff00;#ff5500;#00f5ff" dur="8s" repeatCount="indefinite" />
+                    </stop>
+                    <stop offset="100%" stop-color="#ff5500">
+                        <animate attributeName="stop-color" values="#ff5500;#00f5ff;#39ff14;#eeff00;#ff5500" dur="8s" repeatCount="indefinite" />
+                    </stop>
+                </linearGradient>
+
+                <!-- Arcos estilo cartaz Fillmore West anos 60 para Feliz Ano Novo -->
+                <path id="arc-top" d="M 90,260 Q 500,115 910,260" fill="none" />
+                <path id="arc-bottom" d="M 70,420 Q 500,305 930,420" fill="none" />
+            </defs>
+
+            <!-- Grupo envolvido no filtro de metamorfose líquida -->
+            <g id="morph-container" filter="url(#liquid-morph-filter)">
+                <!-- FASE 0: 2026 -->
+                <g id="group-2026" opacity="1">
+                    <!-- Extrusão 3D espessa Robert Crumb -->
+                    <text x="514" y="366" text-anchor="middle" font-size="275" class="crumb-font crumb-shadow-3d" stroke-width="46">2026</text>
+                    <text x="507" y="356" text-anchor="middle" font-size="275" class="crumb-font crumb-mid-outline" stroke-width="34">2026</text>
+                    <text x="500" y="346" text-anchor="middle" font-size="275" class="crumb-font crumb-main-fill" fill="url(#grad-2026)" stroke-width="22">2026</text>
+                    <text x="496" y="338" text-anchor="middle" font-size="275" class="crumb-font crumb-highlight" stroke-width="5">2026</text>
+                </g>
+
+                <!-- FASE 1: 2027 -->
+                <g id="group-2027" opacity="0">
+                    <text x="514" y="366" text-anchor="middle" font-size="275" class="crumb-font crumb-shadow-3d" stroke-width="46">2027</text>
+                    <text x="507" y="356" text-anchor="middle" font-size="275" class="crumb-font crumb-mid-outline" stroke-width="34" style="stroke:#00f5ff;">2027</text>
+                    <text x="500" y="346" text-anchor="middle" font-size="275" class="crumb-font crumb-main-fill" fill="url(#grad-2027)" stroke-width="22">2027</text>
+                    <text x="496" y="338" text-anchor="middle" font-size="275" class="crumb-font crumb-highlight" stroke-width="5">2027</text>
+                </g>
+
+                <!-- FASE 2: FELIZ ANO NOVO (arqueado e voluptuoso estilo cartaz anos 60) -->
+                <g id="group-feliz" opacity="0">
+                    <!-- Linha Superior: FELIZ -->
+                    <text font-size="168" class="crumb-font crumb-shadow-3d" stroke-width="34" transform="translate(10, 14)">
+                        <textPath href="#arc-top" startOffset="50%" text-anchor="middle">FELIZ</textPath>
+                    </text>
+                    <text font-size="168" class="crumb-font crumb-mid-outline" stroke-width="24" transform="translate(5, 7)" style="stroke:#39ff14;">
+                        <textPath href="#arc-top" startOffset="50%" text-anchor="middle">FELIZ</textPath>
+                    </text>
+                    <text font-size="168" class="crumb-font crumb-main-fill" fill="url(#grad-feliz)" stroke-width="16">
+                        <textPath href="#arc-top" startOffset="50%" text-anchor="middle">FELIZ</textPath>
+                    </text>
+
+                    <!-- Linha Inferior: ANO NOVO -->
+                    <text font-size="152" class="crumb-font crumb-shadow-3d" stroke-width="32" transform="translate(10, 14)">
+                        <textPath href="#arc-bottom" startOffset="50%" text-anchor="middle">ANO NOVO</textPath>
+                    </text>
+                    <text font-size="152" class="crumb-font crumb-mid-outline" stroke-width="22" transform="translate(5, 7)" style="stroke:#ff0099;">
+                        <textPath href="#arc-bottom" startOffset="50%" text-anchor="middle">ANO NOVO</textPath>
+                    </text>
+                    <text font-size="152" class="crumb-font crumb-main-fill" fill="url(#grad-feliz)" stroke-width="15">
+                        <textPath href="#arc-bottom" startOffset="50%" text-anchor="middle">ANO NOVO</textPath>
+                    </text>
+                </g>
+            </g>
+        </svg>
+    </main>
+
+    <!-- Camada 6: Esqueleto em wireframe néon das mãos detetadas -->
+    <canvas id="hand-canvas" aria-hidden="true"></canvas>
+
+    <!-- Painel Lateral Interativo: Guia de Gestos & Invocação Manual -->
+    <aside id="gesture-drawer" class="closed rounded-2xl p-3.5" aria-label="Guia de gestos psicadélicos">
+        <div class="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-white/15">
+            <div>
+                <h2 class="text-sm text-[#eeff00] tracking-wide leading-tight">Gestos Psicadélicos ✋</h2>
+                <p id="gesture-live-status" class="text-[11px] font-sans text-[#00f5ff] mt-0.5">Webcam desligada</p>
+            </div>
+            <button id="btn-close-guide" type="button" aria-label="Fechar guia" class="w-7 h-7 rounded-full bg-white/10 hover:bg-[#ff0099] text-white text-xs flex items-center justify-center transition">✕</button>
+        </div>
+
+        <p class="text-[11px] font-sans text-white/80 mb-2.5 leading-snug">
+            Faz gestos com uma ou ambas as mãos (ou clica numa carta) para invocar e conduzir figuras à volta de <strong>2026–2027</strong>!
+        </p>
+
+        <!-- Grelha 3x3 das 9 figuras preenchida dinamicamente -->
+        <div id="gesture-grid" class="grid grid-cols-3 gap-2 mb-3"></div>
+
+        <button id="btn-clear-figures" type="button" class="w-full py-1.5 rounded-xl bg-[#ff0099]/25 hover:bg-[#ff0099]/50 border border-[#ff0099] text-xs text-[#fff9e6] transition">
+            Dissolver Figuras ✦
+        </button>
+    </aside>
+
+    <!-- Barra de Controlos Inferior -->
+    <footer id="controls-bar" class="fixed bottom-3 left-1/2 -translate-x-1/2 z-20 w-[96vw] max-w-3xl px-3 py-2 rounded-2xl bg-[#160024]/80 border-2 border-[#ff0099]/70 backdrop-blur-md shadow-[0_8px_28px_rgba(0,0,0,0.65)]">
+        <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+            <!-- Ligar/Desligar Banda Sonora Rock Psicadélico -->
+            <button id="btn-audio" type="button" aria-pressed="false" class="psy-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-2">
+                <span class="flex items-end gap-0.5 h-3.5" aria-hidden="true">
+                    <span class="eq-bar"></span>
+                    <span class="eq-bar"></span>
+                    <span class="eq-bar"></span>
+                </span>
+                <span id="btn-audio-label">Ligar Banda Psych</span>
+            </button>
+
+            <!-- Ligar/Desligar Reconhecimento de Gestos via Webcam -->
+            <button id="btn-webcam" type="button" aria-pressed="false" class="psy-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-1.5">
+                <span aria-hidden="true">🖐️</span>
+                <span id="btn-webcam-label">Webcam Gestos</span>
+            </button>
+
+            <!-- Abrir Guia de Gestos -->
+            <button id="btn-guide" type="button" aria-expanded="false" class="psy-btn px-3 py-2 rounded-xl text-xs sm:text-sm">
+                Guia ✋
+            </button>
+
+            <!-- Saltar para a Próxima Metamorfose -->
+            <button id="btn-morph" type="button" class="psy-btn px-3 py-2 rounded-xl text-xs sm:text-sm">
+                Metamorfose ✦
+            </button>
+
+            <!-- Controlo de Intensidade Psicadélica (Trip) -->
+            <label for="trip-slider" class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-black/35 border border-white/15 text-xs text-[#eeff00]">
+                <span>Trip</span>
+                <input id="trip-slider" type="range" min="0.2" max="1.6" step="0.05" value="0.9" class="psy-slider w-20 sm:w-24" aria-label="Intensidade psicadélica">
+            </label>
+
+            <!-- Seletor de Esquemas Cromáticos (4 paletas da pesquisa) -->
+            <div id="palette-switcher" role="group" aria-label="Esquema cromático psicadélico" class="flex flex-wrap items-center justify-center gap-1.5 px-2 py-1 rounded-xl bg-black/35 border border-white/15">
+                <button type="button" class="palette-chip active" data-scheme="acid_neon" title="Ácido Neon (Clássico Day-Glo)">
+                    <span class="palette-swatch" style="background: conic-gradient(#FF00FF, #00FFFF, #39FF14, #FFFF00, #FF00FF);"></span>
+                    <span class="hidden sm:inline">Ácido Neon</span>
+                </button>
+                <button type="button" class="palette-chip" data-scheme="acid_rock" title="Acid Rock (Terroso / Quente)">
+                    <span class="palette-swatch" style="background: conic-gradient(#FF4500, #FFD700, #800080, #556B2F, #FF4500);"></span>
+                    <span class="hidden sm:inline">Acid Rock</span>
+                </button>
+                <button type="button" class="palette-chip" data-scheme="cosmic" title="Cósmico / Lisérgico">
+                    <span class="palette-swatch" style="background: conic-gradient(#FF007F, #7B2CBF, #00F5D4, #9B5DE5, #FF007F);"></span>
+                    <span class="hidden sm:inline">Cósmico</span>
+                </button>
+                <button type="button" class="palette-chip" data-scheme="pastel_surreal" title="Pastel Surreal (Dream Pop)">
+                    <span class="palette-swatch" style="background: conic-gradient(#FFB5E8, #B28DFF, #85E3FF, #BFFCC6, #FFB5E8);"></span>
+                    <span class="hidden sm:inline">Pastel</span>
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        'use strict';
+
+        // Fallback seguro para ctx.roundRect em navegadores mais antigos
+        if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+            CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+                const rad = Math.min(Array.isArray(r) ? r[0] : (r || 0), Math.abs(w) / 2, Math.abs(h) / 2);
+                this.beginPath();
+                this.moveTo(x + rad, y);
+                this.arcTo(x + w, y, x + w, y + h, rad);
+                this.arcTo(x + w, y + h, x, y + h, rad);
+                this.arcTo(x, y + h, x, y, rad);
+                this.arcTo(x, y, x + w, y, rad);
+                this.closePath();
+                return this;
+            };
+        }
+
+        // -------------------------------------------------------------------------
+        // 0. REFERÊNCIAS DOM, ESTADO GLOBAL & NOTIFICAÇÕES TOAST
+        // -------------------------------------------------------------------------
+        const DOM = {
+            liquidCanvas: document.getElementById('liquid-canvas'),
+            particlesCanvas: document.getElementById('particles-canvas'),
+            figuresCanvas: document.getElementById('figures-canvas'),
+            handCanvas: document.getElementById('hand-canvas'),
+            webcamVideo: document.getElementById('webcam-video'),
+            stageWrapper: document.getElementById('stage-wrapper'),
+            crumbSvg: document.getElementById('crumb-svg'),
+            group2026: document.getElementById('group-2026'),
+            group2027: document.getElementById('group-2027'),
+            groupFeliz: document.getElementById('group-feliz'),
+            turbFilter: document.getElementById('turb-filter'),
+            dispFilter: document.getElementById('disp-filter'),
+            btnAudio: document.getElementById('btn-audio'),
+            btnAudioLabel: document.getElementById('btn-audio-label'),
+            eqBars: Array.from(document.querySelectorAll('#btn-audio .eq-bar')),
+            btnWebcam: document.getElementById('btn-webcam'),
+            btnWebcamLabel: document.getElementById('btn-webcam-label'),
+            btnGuide: document.getElementById('btn-guide'),
+            btnCloseGuide: document.getElementById('btn-close-guide'),
+            btnClearFigures: document.getElementById('btn-clear-figures'),
+            gestureDrawer: document.getElementById('gesture-drawer'),
+            gestureGrid: document.getElementById('gesture-grid'),
+            gestureLiveStatus: document.getElementById('gesture-live-status'),
+            btnMorph: document.getElementById('btn-morph'),
+            tripSlider: document.getElementById('trip-slider'),
+            statusToast: document.getElementById('status-toast'),
+            phasePills: Array.from(document.querySelectorAll('.phase-pill')),
+            paletteChips: Array.from(document.querySelectorAll('.palette-chip')),
+            sunburst: document.getElementById('sunburst')
+        };
+
+        const AppState = {
+            time: 0,
+            lastTimestamp: 0,
+            tripIntensity: 0.9,
+            mouseX: 0.5,
+            mouseY: 0.5,
+            targetMouseX: 0.5,
+            targetMouseY: 0.5,
+            rippleX: 0.5,
+            rippleY: 0.5,
+            rippleStrength: 0,
+            audioActive: false,
+            webcamActive: false,
+            audioBass: 0,
+            audioMid: 0,
+            audioHigh: 0,
+            toastTimer: null
+        };
+
+        function showToast(message, duration = 2600) {
+            if (!DOM.statusToast) return;
+            DOM.statusToast.textContent = message;
+            DOM.statusToast.classList.add('visible');
+            if (AppState.toastTimer) clearTimeout(AppState.toastTimer);
+            AppState.toastTimer = setTimeout(() => {
+                DOM.statusToast.classList.remove('visible');
+            }, duration);
+        }
+
+        // -------------------------------------------------------------------------
+        // 0.5. GESTOR DOS 4 ESQUEMAS CROMÁTICOS PSICADÉLICOS (BASEADO NA PESQUISA)
+        // -------------------------------------------------------------------------
+        const COLOR_SCHEMES = {
+            acid_neon: {
+                id: 'acid_neon',
+                name: 'Ácido Neon (Day-Glo)',
+                colors: ['#FF00FF', '#00FFFF', '#39FF14', '#FFFF00'],
+                bg: '#2B0057',
+                ink: '#12001f',
+                isPastel: 0.0
+            },
+            acid_rock: {
+                id: 'acid_rock',
+                name: 'Acid Rock (Terroso/Quente)',
+                colors: ['#FF4500', '#FFD700', '#800080', '#556B2F'],
+                bg: '#4B0082',
+                ink: '#1a0624',
+                isPastel: 0.0
+            },
+            cosmic: {
+                id: 'cosmic',
+                name: 'Cósmico / Lisérgico',
+                colors: ['#FF007F', '#7B2CBF', '#00F5D4', '#9B5DE5'],
+                bg: '#0D0221',
+                ink: '#090118',
+                isPastel: 0.0
+            },
+            pastel_surreal: {
+                id: 'pastel_surreal',
+                name: 'Pastel Surreal (Dream Pop)',
+                colors: ['#FFB5E8', '#B28DFF', '#85E3FF', '#BFFCC6'],
+                bg: '#FFF5BA',
+                ink: '#2d1b4e',
+                isPastel: 1.0
+            }
+        };
+
+        const SCHEME_ORDER = ['acid_neon', 'acid_rock', 'cosmic', 'pastel_surreal'];
+
+        const ColorSchemeManager = {
+            currentId: 'acid_neon',
+            // Valores RGB normalizados (0..1) interpolados suavemente para o shader WebGL
+            liveRgb: {
+                c0: [1, 0, 1],
+                c1: [0, 1, 1],
+                c2: [0.22, 1, 0.08],
+                c3: [1, 1, 0],
+                bg: [0.17, 0, 0.34],
+                isPastel: 0
+            },
+            targetRgb: null,
+
+            hexToRgb01(hex) {
+                const clean = hex.replace('#', '');
+                const num = parseInt(clean, 16);
+                return [
+                    ((num >> 16) & 255) / 255,
+                    ((num >> 8) & 255) / 255,
+                    (num & 255) / 255
+                ];
+            },
+
+            hexToRgba(hex, alpha = 1) {
+                const [r, g, b] = this.hexToRgb01(hex);
+                return `rgba(${Math.round(r * 255)}, ${Math.round(g * 255)}, ${Math.round(b * 255)}, ${alpha})`;
+            },
+
+            getCurrent() {
+                return COLOR_SCHEMES[this.currentId] || COLOR_SCHEMES.acid_neon;
+            },
+
+            init() {
+                const sch = this.getCurrent();
+                this.targetRgb = {
+                    c0: this.hexToRgb01(sch.colors[0]),
+                    c1: this.hexToRgb01(sch.colors[1]),
+                    c2: this.hexToRgb01(sch.colors[2]),
+                    c3: this.hexToRgb01(sch.colors[3]),
+                    bg: this.hexToRgb01(sch.bg),
+                    isPastel: sch.isPastel
+                };
+                this.liveRgb = {
+                    c0: [...this.targetRgb.c0],
+                    c1: [...this.targetRgb.c1],
+                    c2: [...this.targetRgb.c2],
+                    c3: [...this.targetRgb.c3],
+                    bg: [...this.targetRgb.bg],
+                    isPastel: this.targetRgb.isPastel
+                };
+                this.applyDOMScheme(sch);
+            },
+
+            setScheme(id, announce = true) {
+                const sch = COLOR_SCHEMES[id];
+                if (!sch) return;
+                this.currentId = id;
+                this.targetRgb = {
+                    c0: this.hexToRgb01(sch.colors[0]),
+                    c1: this.hexToRgb01(sch.colors[1]),
+                    c2: this.hexToRgb01(sch.colors[2]),
+                    c3: this.hexToRgb01(sch.colors[3]),
+                    bg: this.hexToRgb01(sch.bg),
+                    isPastel: sch.isPastel
+                };
+                this.applyDOMScheme(sch);
+
+                // Onda líquida e explosão de partículas com a nova paleta
+                AppState.rippleX = 0.5;
+                AppState.rippleY = 0.5;
+                AppState.rippleStrength = 0.9;
+                if (Particles && typeof Particles.burst === 'function') {
+                    Particles.burst(window.innerWidth * 0.5, window.innerHeight * 0.48, 22, 1.05);
+                }
+
+                if (announce) {
+                    showToast(`Paleta: ${sch.name} ✦`, 2200);
+                }
+            },
+
+            cycleNext() {
+                const idx = SCHEME_ORDER.indexOf(this.currentId);
+                const nextId = SCHEME_ORDER[(idx + 1) % SCHEME_ORDER.length];
+                this.setScheme(nextId, true);
+            },
+
+            applyDOMScheme(sch) {
+                const [c0, c1, c2, c3] = sch.colors;
+
+                // Atualizar estado visual dos botões do seletor
+                DOM.paletteChips.forEach((btn) => {
+                    btn.classList.toggle('active', btn.dataset.scheme === sch.id);
+                });
+
+                // Fundo base e raios sunburst
+                document.body.style.backgroundColor = sch.bg;
+                if (DOM.sunburst) {
+                    DOM.sunburst.style.background = `repeating-conic-gradient(
+                        from 0deg,
+                        ${this.hexToRgba(c0, 0.11)} 0deg 10deg,
+                        ${this.hexToRgba(c3, 0.08)} 10deg 20deg,
+                        ${this.hexToRgba(c1, 0.10)} 20deg 30deg
+                    )`;
+                }
+
+                // Atualizar partículas Day-Glo
+                if (typeof Particles !== 'undefined') {
+                    Particles.colors = [c0, c1, c2, c3, '#ffffff'];
+                }
+
+                // Atualizar gradientes animados do Lettering SVG Robert Crumb
+                const updateGradient = (gradId, sequences) => {
+                    const grad = document.getElementById(gradId);
+                    if (!grad) return;
+                    const stops = grad.querySelectorAll('stop');
+                    stops.forEach((stop, i) => {
+                        const seq = sequences[i % sequences.length];
+                        stop.setAttribute('stop-color', seq[0]);
+                        const anim = stop.querySelector('animate');
+                        if (anim) {
+                            anim.setAttribute('values', seq.join(';'));
+                        }
+                    });
+                };
+
+                updateGradient('grad-2026', [
+                    [c3, c0, c1, c2, c3],
+                    [c0, c1, c2, c3, c0],
+                    [c1, c2, c3, c0, c1]
+                ]);
+                updateGradient('grad-2027', [
+                    [c2, c1, c0, c3, c2],
+                    [c3, c0, c2, c1, c3],
+                    [c0, c3, c1, c2, c0]
+                ]);
+                updateGradient('grad-feliz', [
+                    [c0, c3, c1, c2, c0],
+                    [c3, c2, c0, c1, c3],
+                    [c1, c0, c3, c2, c1],
+                    [c2, c1, c3, c0, c2]
+                ]);
+
+                // Atualizar contornos intermédios e sombras do lettering
+                const midOutlines = document.querySelectorAll('.crumb-mid-outline');
+                if (midOutlines[0]) midOutlines[0].style.stroke = c0;
+                if (midOutlines[1]) midOutlines[1].style.stroke = c1;
+                if (midOutlines[2]) midOutlines[2].style.stroke = c2;
+                if (midOutlines[3]) midOutlines[3].style.stroke = c0;
+
+                // Atualizar destaque do slider Trip e borda da barra de controlos
+                if (DOM.tripSlider) {
+                    DOM.tripSlider.style.background = `linear-gradient(90deg, ${c1}, ${c2}, ${c3}, ${c0})`;
+                }
+                const controlsBar = document.getElementById('controls-bar');
+                if (controlsBar) {
+                    controlsBar.style.borderColor = this.hexToRgba(c0, 0.78);
+                }
+            },
+
+            update(dt) {
+                if (!this.targetRgb) return;
+                const k = Math.min(1, dt * 3.8);
+                ['c0', 'c1', 'c2', 'c3', 'bg'].forEach((key) => {
+                    for (let i = 0; i < 3; i++) {
+                        this.liveRgb[key][i] += (this.targetRgb[key][i] - this.liveRgb[key][i]) * k;
+                    }
+                });
+                this.liveRgb.isPastel += (this.targetRgb.isPastel - this.liveRgb.isPastel) * k;
+            }
+        };
+
+        // -------------------------------------------------------------------------
+        // 1. MOTOR VISUAL: PROJEÇÃO LÍQUIDA DAY-GLO ANOS 60 (WebGL + Fallback 2D)
+        // -------------------------------------------------------------------------
+        const LiquidShow = {
+            gl: null,
+            ctx2d: null,
+            program: null,
+            uniforms: {},
+            useWebGL: false,
+            width: 1,
+            height: 1,
+
+            init() {
+                const canvas = DOM.liquidCanvas;
+                if (!canvas) return;
+                try {
+                    const gl = canvas.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: false })
+                        || canvas.getContext('experimental-webgl');
+                    if (gl && this.initWebGL(gl)) {
+                        this.gl = gl;
+                        this.useWebGL = true;
+                        return;
+                    }
+                } catch (err) {
+                    console.warn('WebGL indisponível, a usar fallback Canvas 2D:', err);
+                }
+                this.ctx2d = canvas.getContext('2d');
+                this.useWebGL = false;
+            },
+
+            initWebGL(gl) {
+                const vsSource = `
+                    attribute vec2 a_position;
+                    void main() {
+                        gl_Position = vec4(a_position, 0.0, 1.0);
+                    }
+                `;
+
+                const fsSource = `
+                    precision mediump float;
+                    uniform float u_time;
+                    uniform vec2 u_resolution;
+                    uniform vec2 u_mouse;
+                    uniform vec2 u_ripple;
+                    uniform float u_rippleStrength;
+                    uniform float u_trip;
+                    uniform float u_bass;
+                    uniform float u_mid;
+                    uniform vec3 u_col0;
+                    uniform vec3 u_col1;
+                    uniform vec3 u_col2;
+                    uniform vec3 u_col3;
+                    uniform vec3 u_colBg;
+                    uniform float u_isPastel;
+
+                    // Interpolação fluida cíclica pelos 4 tons da paleta psicadélica ativa
+                    vec3 schemePalette(float t) {
+                        float x = fract(t) * 4.0;
+                        float idx = floor(x);
+                        float f = smoothstep(0.0, 1.0, fract(x));
+                        vec3 col = mix(u_col0, u_col1, f);
+                        if (idx >= 1.0 && idx < 2.0) {
+                            col = mix(u_col1, u_col2, f);
+                        } else if (idx >= 2.0 && idx < 3.0) {
+                            col = mix(u_col2, u_col3, f);
+                        } else if (idx >= 3.0) {
+                            col = mix(u_col3, u_col0, f);
+                        }
+                        // Reforço de vivacidade mais intenso nos esquemas neon/cósmico e mais etéreo no pastel
+                        float satBoost = mix(1.22, 1.05, u_isPastel);
+                        float luma = dot(col, vec3(0.299, 0.587, 0.114));
+                        col = mix(vec3(luma), col, satBoost);
+                        return clamp(col, 0.0, 1.0);
+                    }
+
+                    void main() {
+                        vec2 uv = gl_FragCoord.xy / u_resolution.xy;
+                        float aspect = u_resolution.x / max(1.0, u_resolution.y);
+                        vec2 p = (uv - 0.5) * vec2(aspect, 1.0) * 2.2;
+
+                        // Atração fluida em torno do cursor/mão
+                        vec2 m = (vec2(u_mouse.x, 1.0 - u_mouse.y) - 0.5) * vec2(aspect, 1.0) * 2.2;
+                        vec2 dm = p - m;
+                        float distM = length(dm);
+                        p += normalize(dm + 0.001) * exp(-distM * 2.1) * 0.24 * u_trip;
+
+                        // Onda concêntrica no clique/invocação
+                        vec2 rp = (vec2(u_ripple.x, 1.0 - u_ripple.y) - 0.5) * vec2(aspect, 1.0) * 2.2;
+                        float distR = length(p - rp);
+                        float wave = sin(distR * 18.0 - u_time * 9.0) * exp(-distR * 2.6) * u_rippleStrength;
+                        p += normalize(p - rp + 0.001) * wave * 0.22;
+
+                        float t = u_time * (0.28 + 0.14 * u_trip);
+
+                        // Camadas de óleo líquido (domain warping estilo Liquid Light Show)
+                        vec2 q = p;
+                        for (float i = 1.0; i < 5.0; i++) {
+                            float f = i * 1.15;
+                            q.x += (0.42 / f) * sin(f * q.y * 1.45 + t * (1.1 + i * 0.2) + u_bass * 1.4);
+                            q.y += (0.42 / f) * cos(f * q.x * 1.45 - t * (0.9 + i * 0.25) + u_mid * 1.2);
+                        }
+
+                        float swirl = sin(q.x * 2.2 + q.y * 1.8 + t) * 0.5 + 0.5;
+                        float oilBlob = sin(length(q) * (2.6 + u_trip * 0.8) - t * 1.5);
+                        float field = swirl * 0.65 + (oilBlob * 0.5 + 0.5) * 0.35;
+
+                        vec3 col = schemePalette(field + t * 0.14 + wave * 0.35);
+
+                        // Isolinhas psicadélicas fluidas estilo óleo sobre vidro
+                        float contour = abs(fract(field * (4.5 + u_trip * 2.5)) - 0.5);
+                        float lineMask = smoothstep(0.08, 0.015, contour);
+                        vec3 accentLine = schemePalette(field + 0.50 - t * 0.18);
+                        col = mix(col, accentLine * mix(1.22, 1.08, u_isPastel), lineMask * (0.35 + u_bass * 0.32));
+
+                        // Profundidade com a cor de fundo/contraste da paleta ativa
+                        float bgPool = smoothstep(0.32, 0.04, swirl);
+                        col = mix(col, u_colBg, bgPool * mix(0.68, 0.48, u_isPastel));
+
+                        // Pulso subtil com o bombo/baixo
+                        col *= 0.90 + u_bass * 0.22;
+
+                        gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+                    }
+                `;
+
+                const compile = (type, src) => {
+                    const sh = gl.createShader(type);
+                    gl.shaderSource(sh, src);
+                    gl.compileShader(sh);
+                    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+                        console.warn('Erro ao compilar shader WebGL:', gl.getShaderInfoLog(sh));
+                        gl.deleteShader(sh);
+                        return null;
+                    }
+                    return sh;
+                };
+
+                const vs = compile(gl.VERTEX_SHADER, vsSource);
+                const fs = compile(gl.FRAGMENT_SHADER, fsSource);
+                if (!vs || !fs) return false;
+
+                const prog = gl.createProgram();
+                gl.attachShader(prog, vs);
+                gl.attachShader(prog, fs);
+                gl.linkProgram(prog);
+                if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+                    console.warn('Erro ao ligar programa WebGL:', gl.getProgramInfoLog(prog));
+                    return false;
+                }
+
+                this.program = prog;
+                gl.useProgram(prog);
+
+                const buf = gl.createBuffer();
+                gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+                gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+                    -1, -1,  1, -1, -1,  1,
+                    -1,  1,  1, -1,  1,  1
+                ]), gl.STATIC_DRAW);
+
+                const posLoc = gl.getAttribLocation(prog, 'a_position');
+                gl.enableVertexAttribArray(posLoc);
+                gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+
+                this.uniforms = {
+                    time: gl.getUniformLocation(prog, 'u_time'),
+                    resolution: gl.getUniformLocation(prog, 'u_resolution'),
+                    mouse: gl.getUniformLocation(prog, 'u_mouse'),
+                    ripple: gl.getUniformLocation(prog, 'u_ripple'),
+                    rippleStrength: gl.getUniformLocation(prog, 'u_rippleStrength'),
+                    trip: gl.getUniformLocation(prog, 'u_trip'),
+                    bass: gl.getUniformLocation(prog, 'u_bass'),
+                    mid: gl.getUniformLocation(prog, 'u_mid'),
+                    col0: gl.getUniformLocation(prog, 'u_col0'),
+                    col1: gl.getUniformLocation(prog, 'u_col1'),
+                    col2: gl.getUniformLocation(prog, 'u_col2'),
+                    col3: gl.getUniformLocation(prog, 'u_col3'),
+                    colBg: gl.getUniformLocation(prog, 'u_colBg'),
+                    isPastel: gl.getUniformLocation(prog, 'u_isPastel')
+                };
+                return true;
+            },
+
+            resize() {
+                const canvas = DOM.liquidCanvas;
+                if (!canvas) return;
+                // Escala moderada para desempenho suave em qualquer ecrã
+                const scale = this.useWebGL ? Math.min(window.devicePixelRatio || 1, 1.5) : 1;
+                this.width = Math.max(1, Math.floor(window.innerWidth * scale));
+                this.height = Math.max(1, Math.floor(window.innerHeight * scale));
+                canvas.width = this.width;
+                canvas.height = this.height;
+                if (this.useWebGL && this.gl) {
+                    this.gl.viewport(0, 0, this.width, this.height);
+                }
+            },
+
+            render() {
+                if (this.useWebGL && this.gl && this.program) {
+                    const gl = this.gl;
+                    const rgb = ColorSchemeManager.liveRgb;
+                    gl.uniform1f(this.uniforms.time, AppState.time);
+                    gl.uniform2f(this.uniforms.resolution, this.width, this.height);
+                    gl.uniform2f(this.uniforms.mouse, AppState.mouseX, AppState.mouseY);
+                    gl.uniform2f(this.uniforms.ripple, AppState.rippleX, AppState.rippleY);
+                    gl.uniform1f(this.uniforms.rippleStrength, AppState.rippleStrength);
+                    gl.uniform1f(this.uniforms.trip, AppState.tripIntensity);
+                    gl.uniform1f(this.uniforms.bass, AppState.audioBass);
+                    gl.uniform1f(this.uniforms.mid, AppState.audioMid);
+                    gl.uniform3fv(this.uniforms.col0, rgb.c0);
+                    gl.uniform3fv(this.uniforms.col1, rgb.c1);
+                    gl.uniform3fv(this.uniforms.col2, rgb.c2);
+                    gl.uniform3fv(this.uniforms.col3, rgb.c3);
+                    gl.uniform3fv(this.uniforms.colBg, rgb.bg);
+                    gl.uniform1f(this.uniforms.isPastel, rgb.isPastel);
+                    gl.drawArrays(gl.TRIANGLES, 0, 6);
+                } else if (this.ctx2d) {
+                    // Fallback líquido em Canvas 2D com a paleta ativa
+                    const ctx = this.ctx2d;
+                    const w = this.width;
+                    const h = this.height;
+                    const t = AppState.time * 0.55;
+                    const sch = ColorSchemeManager.getCurrent();
+                    ctx.fillStyle = sch.bg;
+                    ctx.fillRect(0, 0, w, h);
+
+                    const blobs = [
+                        { col: sch.colors[0], x: 0.3 + Math.sin(t * 0.9) * 0.25, y: 0.4 + Math.cos(t * 0.7) * 0.25, r: 0.55 },
+                        { col: sch.colors[1], x: 0.7 + Math.cos(t * 0.8) * 0.22, y: 0.5 + Math.sin(t * 1.1) * 0.26, r: 0.52 },
+                        { col: sch.colors[2], x: 0.5 + Math.sin(t * 1.2) * 0.28, y: 0.6 + Math.cos(t * 0.9) * 0.22, r: 0.50 },
+                        { col: sch.colors[3], x: AppState.mouseX,                y: AppState.mouseY,                r: 0.40 }
+                    ];
+                    ctx.globalCompositeOperation = sch.isPastel ? 'source-over' : 'screen';
+                    blobs.forEach((b) => {
+                        const rad = Math.max(w, h) * b.r * (0.9 + AppState.audioBass * 0.22);
+                        const g = ctx.createRadialGradient(b.x * w, b.y * h, 0, b.x * w, b.y * h, rad);
+                        g.addColorStop(0, ColorSchemeManager.hexToRgba(b.col, 0.82));
+                        g.addColorStop(0.55, ColorSchemeManager.hexToRgba(b.col, 0.34));
+                        g.addColorStop(1, ColorSchemeManager.hexToRgba(b.col, 0));
+                        ctx.fillStyle = g;
+                        ctx.fillRect(0, 0, w, h);
+                    });
+                    ctx.globalCompositeOperation = 'source-over';
+                }
+            }
+        };
+
+        // -------------------------------------------------------------------------
+        // 2. SISTEMA DE PARTÍCULAS DAY-GLO (BOLHAS E ESTRELAS PSICADÉLICAS)
+        // -------------------------------------------------------------------------
+        const Particles = {
+            ctx: null,
+            width: 1,
+            height: 1,
+            list: [],
+            colors: ['#eeff00', '#ff0099', '#00f5ff', '#39ff14', '#ff5500', '#ffffff'],
+
+            init() {
+                const canvas = DOM.particlesCanvas;
+                if (!canvas) return;
+                this.ctx = canvas.getContext('2d');
+                this.resize();
+
+                // Semente inicial de bolhas psicadélicas flutuantes
+                for (let i = 0; i < 28; i++) {
+                    this.list.push(this.createAmbient());
+                }
+            },
+
+            resize() {
+                const canvas = DOM.particlesCanvas;
+                if (!canvas) return;
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                this.width = window.innerWidth;
+                this.height = window.innerHeight;
+                canvas.width = Math.max(1, Math.floor(this.width * dpr));
+                canvas.height = Math.max(1, Math.floor(this.height * dpr));
+                if (this.ctx) this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            },
+
+            createAmbient() {
+                return {
+                    x: Math.random() * this.width,
+                    y: Math.random() * this.height,
+                    vx: (Math.random() - 0.5) * 22,
+                    vy: -12 - Math.random() * 24,
+                    size: 3 + Math.random() * 7,
+                    color: this.colors[Math.floor(Math.random() * this.colors.length)],
+                    life: 1,
+                    maxLife: 1,
+                    ambient: true,
+                    star: Math.random() < 0.35,
+                    rot: Math.random() * Math.PI * 2
+                };
+            },
+
+            burst(x, y, count = 16, power = 1.0) {
+                for (let i = 0; i < count; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = (45 + Math.random() * 170) * power;
+                    this.list.push({
+                        x,
+                        y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        size: (3.5 + Math.random() * 7.5) * Math.min(1.4, power),
+                        color: this.colors[Math.floor(Math.random() * this.colors.length)],
+                        life: 0.7 + Math.random() * 0.9,
+                        maxLife: 1.4,
+                        ambient: false,
+                        star: Math.random() < 0.45,
+                        rot: Math.random() * Math.PI * 2
+                    });
+                }
+                if (this.list.length > 220) {
+                    this.list.splice(28, this.list.length - 220);
+                }
+            },
+
+            updateAndRender(dt) {
+                if (!this.ctx) return;
+                const ctx = this.ctx;
+                ctx.clearRect(0, 0, this.width, this.height);
+
+                const bassBoost = 1 + AppState.audioBass * 0.45;
+
+                for (let i = this.list.length - 1; i >= 0; i--) {
+                    const p = this.list[i];
+                    p.rot += dt * 2.2;
+
+                    if (p.ambient) {
+                        p.x += (p.vx + Math.sin(AppState.time * 1.4 + i) * 14) * dt;
+                        p.y += p.vy * dt * (0.7 + AppState.tripIntensity * 0.4);
+                        if (p.y < -20) { p.y = this.height + 20; p.x = Math.random() * this.width; }
+                        if (p.x < -20) p.x = this.width + 20;
+                        if (p.x > this.width + 20) p.x = -20;
+                    } else {
+                        p.x += p.vx * dt;
+                        p.y += p.vy * dt;
+                        p.vx *= Math.pow(0.24, dt);
+                        p.vy *= Math.pow(0.24, dt);
+                        p.life -= dt;
+                        if (p.life <= 0) {
+                            this.list.splice(i, 1);
+                            continue;
+                        }
+                    }
+
+                    const alpha = p.ambient ? 0.58 : Math.max(0, Math.min(1, p.life / p.maxLife));
+                    const r = p.size * bassBoost * (p.ambient ? 1 : (0.4 + alpha * 0.7));
+
+                    ctx.save();
+                    ctx.globalAlpha = alpha;
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate(p.rot);
+                    ctx.fillStyle = p.color;
+
+                    if (p.star) {
+                        ctx.beginPath();
+                        for (let s = 0; s < 4; s++) {
+                            const a = (s * Math.PI) / 2;
+                            ctx.lineTo(Math.cos(a) * r * 1.35, Math.sin(a) * r * 1.35);
+                            ctx.lineTo(Math.cos(a + Math.PI / 4) * r * 0.42, Math.sin(a + Math.PI / 4) * r * 0.42);
+                        }
+                        ctx.closePath();
+                        ctx.fill();
+                    } else {
+                        ctx.beginPath();
+                        ctx.arc(0, 0, r, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.lineWidth = 1.4;
+                        ctx.strokeStyle = '#12001f';
+                        ctx.stroke();
+                    }
+                    ctx.restore();
+                }
+            }
+        };
+
+        // -------------------------------------------------------------------------
+        // 3. COREOGRAFIA DO LETTERING ROBERT CRUMB (2026 → 2027 → FELIZ ANO NOVO)
+        // -------------------------------------------------------------------------
+        const LetteringChoreography = {
+            // 0 = 2026, 1 = 2027, 2 = Feliz Ano Novo
+            currentPhase: 0,
+            nextPhase: 1,
+            phaseTimer: 0,
+            holdDuration: 5.2,
+            morphDuration: 2.6,
+            isMorphing: false,
+            morphProgress: 0,
+
+            setActivePill(idx) {
+                DOM.phasePills.forEach((pill, i) => {
+                    pill.classList.toggle('active', i === idx);
+                });
+            },
+
+            jumpToNextMorph() {
+                if (!this.isMorphing) {
+                    this.isMorphing = true;
+                    this.morphProgress = 0;
+                    this.nextPhase = (this.currentPhase + 1) % 3;
+                    AppState.rippleX = 0.5;
+                    AppState.rippleY = 0.46;
+                    AppState.rippleStrength = 1.0;
+                    Particles.burst(window.innerWidth * 0.5, window.innerHeight * 0.46, 26, 1.2);
+                    PsychAudio.triggerTouchSpark(0.5, 0.45);
+                } else {
+                    // Avança logo para o fim da transição atual
+                    this.morphProgress = 0.96;
+                }
+            },
+
+            update(dt) {
+                const groups = [DOM.group2026, DOM.group2027, DOM.groupFeliz];
+                if (!groups[0] || !groups[1] || !groups[2]) return;
+
+                if (!this.isMorphing) {
+                    this.phaseTimer += dt;
+                    if (this.phaseTimer >= this.holdDuration) {
+                        this.phaseTimer = 0;
+                        this.isMorphing = true;
+                        this.morphProgress = 0;
+                        this.nextPhase = (this.currentPhase + 1) % 3;
+                    }
+                } else {
+                    this.morphProgress += dt / this.morphDuration;
+                    if (this.morphProgress >= 1) {
+                        this.isMorphing = false;
+                        this.morphProgress = 0;
+                        this.phaseTimer = 0;
+                        this.currentPhase = this.nextPhase;
+                        this.setActivePill(this.currentPhase);
+                        Particles.burst(window.innerWidth * 0.5, window.innerHeight * 0.46, 24, 1.15);
+                    }
+                }
+
+                // Curva suave de derretimento no centro da metamorfose
+                const meltCurve = this.isMorphing ? Math.sin(this.morphProgress * Math.PI) : 0;
+
+                // Atualizar filtro SVG de turbulência líquida
+                if (DOM.turbFilter && DOM.dispFilter) {
+                    const bfX = 0.009 + Math.sin(AppState.time * 0.85) * 0.003 + meltCurve * 0.018;
+                    const bfY = 0.014 + Math.cos(AppState.time * 0.72) * 0.004 + meltCurve * 0.022;
+                    DOM.turbFilter.setAttribute('baseFrequency', `${bfX.toFixed(4)} ${bfY.toFixed(4)}`);
+
+                    const ambientWobble = (4 + AppState.audioBass * 18) * AppState.tripIntensity;
+                    const morphScale = meltCurve * (88 + AppState.tripIntensity * 48);
+                    DOM.dispFilter.setAttribute('scale', (ambientWobble + morphScale).toFixed(1));
+                }
+
+                // Respiração e oscilação orgânica estilo banda desenhada Robert Crumb
+                const t = AppState.time;
+                const wobbleRot = Math.sin(t * 1.1) * 2.2 * AppState.tripIntensity;
+                const baseScale = 1 + Math.sin(t * 1.7) * 0.028 + AppState.audioBass * 0.075;
+
+                // Atualizar opacidade e transformação de cada grupo
+                groups.forEach((g, idx) => {
+                    let opacity = 0;
+                    let localScale = baseScale;
+                    let localSkew = Math.sin(t * 1.4 + idx) * 2.5;
+
+                    if (!this.isMorphing) {
+                        opacity = idx === this.currentPhase ? 1 : 0;
+                    } else {
+                        const p = this.morphProgress;
+                        const smooth = p * p * (3 - 2 * p);
+                        if (idx === this.currentPhase) {
+                            opacity = Math.max(0, 1 - smooth * 1.18);
+                            localScale = baseScale * (1 + smooth * 0.14);
+                            localSkew += smooth * 12;
+                        } else if (idx === this.nextPhase) {
+                            opacity = Math.max(0, Math.min(1, (smooth - 0.12) * 1.18));
+                            localScale = baseScale * (0.86 + smooth * 0.14);
+                            localSkew -= (1 - smooth) * 12;
+                        }
+                        if (p > 0.5) {
+                            this.setActivePill(this.nextPhase);
+                        }
+                    }
+
+                    g.setAttribute('opacity', opacity.toFixed(3));
+                    g.setAttribute(
+                        'transform',
+                        `translate(500 280) rotate(${wobbleRot.toFixed(2)}) skewX(${localSkew.toFixed(2)}) scale(${localScale.toFixed(4)}) translate(-500 -280)`
+                    );
+                });
+
+                // Velocidade subtil dos raios de fundo sincronizada com Trip
+                if (DOM.sunburst) {
+                    DOM.sunburst.style.opacity = (0.38 + AppState.tripIntensity * 0.28 + AppState.audioBass * 0.2).toFixed(2);
+                }
+            }
+        };
+
+        // -------------------------------------------------------------------------
+        // 4. MOTOR SONORO: ROCK PSICADÉLICO PURO E SURREAL (1967 ACID PSYCH, 88 BPM)
+        //    Cruzamento 13th Floor Elevators x Chocolate Watchband em Web Audio puro:
+        //    • Guitarras por modelação física Karplus-Strong + caixa de coluna 12"
+        //    • Fuzz Germânio aveludado com swells estilo fita invertida + Acid Wah
+        //    • Drone modal contínuo (sitar/tanpura em Mi)
+        //    • Electric Jug cavernoso (ressonador de Helmholtz microfonado)
+        //    • Órgão Vox Continental quente + Reverb de molas + Tape Echo derretido
+        //    • Bateria acústica de garagem espaçosa
+        // -------------------------------------------------------------------------
+        const PsychAudio = {
+            ctx: null,
+            active: false,
+            bpm: 73,
+            stepTimer: null,
+            currentStep: 0,
+            nextStepTime: 0,
+            analyser: null,
+            freqData: null,
+
+            // Nós principais
+            masterGain: null,
+            tapeTone: null,
+            fuzzBus: null,
+            cleanGuitarBus: null,
+            bassBus: null,
+            drumBus: null,
+            organBus: null,
+            jugBus: null,
+            springSend: null,
+            tapeDelaySend: null,
+            tapeDelayFeedback: null,
+            tapeDelayLfoGain: null,
+            phaserLfoGain: null,
+            droneGain: null,
+            droneFilter: null,
+            wahFilter: null,
+            wahLfoGain: null,
+            noiseBuffer: null,
+
+            // Progressão sombria e lisérgica inspirada em "Dark Side of the Mushroom" (Em → E5/Bb → Am → B7/F# → G → C#dim/G → F#7 → Em)
+            chords: [
+                { root: 82.41,  notes: [164.81, 246.94, 329.63, 392.00] }, // Em (pedal grave obscuro)
+                { root: 82.41,  notes: [164.81, 233.08, 329.63, 392.00] }, // Em(b5) / tensão tritonal
+                { root: 110.00, notes: [164.81, 220.00, 261.63, 329.63] }, // Am
+                { root: 92.50,  notes: [185.00, 233.08, 277.18, 369.99] }, // B7 / F# (tensão de garagem)
+                { root: 98.00,  notes: [146.83, 196.00, 246.94, 293.66] }, // G
+                { root: 87.31,  notes: [138.59, 207.65, 261.63, 329.63] }, // C#dim / tensão sombria
+                { root: 92.50,  notes: [146.83, 185.00, 277.18, 349.23] }, // F#7
+                { root: 82.41,  notes: [164.81, 246.94, 329.63, 392.00] }  // Em (regresso cavernoso)
+            ],
+
+            // Motivo principal em colcheias/semicolcheias sombrias (semitom/trítono + oitavas de garagem)
+            mushroomRiff: [
+                { step: 0,  deg: 0, dur: 1.4, bend: 1.0,    swell: false },
+                { step: 2,  deg: 1, dur: 0.7, bend: 1.04,   swell: false },
+                { step: 3,  deg: 4, dur: 1.2, bend: 1.0,    swell: true  },
+                { step: 6,  deg: 3, dur: 0.9, bend: 0.96,   swell: false },
+                { step: 8,  deg: 0, dur: 1.3, bend: 1.0,    swell: false },
+                { step: 10, deg: 5, dur: 1.1, bend: 1.07,   swell: false },
+                { step: 12, deg: 4, dur: 0.8, bend: 1.0,    swell: false },
+                { step: 14, deg: 1, dur: 1.5, bend: 0.945,  swell: true  }
+            ],
+
+            // Escala menor/blues/locriana sombria para o riff de fuzz e improvisos
+            soloScale: [164.81, 174.61, 196.00, 220.00, 233.08, 246.94, 293.66, 329.63, 349.23, 392.00, 440.00],
+
+            // Ligação protegida contra nós ou AudioParams indefinidos
+            safeConnect(source, target) {
+                try {
+                    if (source && target && typeof source.connect === 'function') {
+                        source.connect(target);
+                        return true;
+                    }
+                } catch (err) {
+                    console.warn('Ligação Web Audio ignorada com segurança:', err);
+                }
+                return false;
+            },
+
+            // Curva de saturação assimétrica tipo Fuzz Germânio quente (sem estridência)
+            makeFuzzCurve(drive = 18) {
+                const n = 2048;
+                const curve = new Float32Array(n);
+                for (let i = 0; i < n; i++) {
+                    const x = (i * 2) / n - 1;
+                    // Assimetria suave de válvula/transístor germânio
+                    const biased = x + 0.14;
+                    curve[i] = Math.tanh(biased * drive) * 0.78 - Math.tanh(0.14 * drive) * 0.78;
+                }
+                return curve;
+            },
+
+            // Resposta de impulso procedural de Reverb de Molas (Spring Reverb 1967)
+            createSpringReverbIR(ctx, duration = 2.6) {
+                const sr = ctx.sampleRate;
+                const len = Math.floor(sr * duration);
+                const ir = ctx.createBuffer(2, len, sr);
+                for (let ch = 0; ch < 2; ch++) {
+                    const data = ir.getChannelData(ch);
+                    let lp = 0;
+                    for (let i = 0; i < len; i++) {
+                        const t = i / sr;
+                        const env = Math.exp(-t * 2.1);
+                        // Ressonância metálica suave típica das molas
+                        const springBoing = Math.sin(2 * Math.PI * (145 + ch * 19) * t) * Math.exp(-t * 9.0) * 0.25;
+                        const white = (Math.random() * 2 - 1);
+                        lp = lp * 0.78 + white * 0.22;
+                        data[i] = (lp * 0.85 + springBoing) * env;
+                    }
+                }
+                return ir;
+            },
+
+            // Buffer de ruído branco reutilizável (tarola, pratos, sopro do Electric Jug)
+            createNoiseBuffer(ctx) {
+                const len = ctx.sampleRate * 2;
+                const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+                const d = buf.getChannelData(0);
+                for (let i = 0; i < len; i++) {
+                    d[i] = Math.random() * 2 - 1;
+                }
+                return buf;
+            },
+
+            // Síntese Karplus-Strong de corda dedilhada quente (tocada perto do braço)
+            createPluckedStringBuffer(ctx, freq, duration = 2.2, brightness = 0.42, pickPos = 0.32) {
+                const sr = ctx.sampleRate;
+                const len = Math.max(128, Math.floor(sr * duration));
+                const period = Math.max(2, Math.round(sr / Math.max(35, freq)));
+                const buf = ctx.createBuffer(1, len, sr);
+                const out = buf.getChannelData(0);
+                const ring = new Float32Array(period);
+
+                // Excitação inicial da palheta filtrada (remove agudos artificiais)
+                let prev = 0;
+                for (let i = 0; i < period; i++) {
+                    const raw = (Math.random() * 2 - 1);
+                    prev = prev * (1 - brightness) + raw * brightness;
+                    ring[i] = prev;
+                }
+                // Pente da posição da palheta no braço da guitarra
+                const combOffset = Math.max(1, Math.floor(period * pickPos));
+                for (let i = 0; i < period; i++) {
+                    ring[i] -= ring[(i + combOffset) % period] * 0.48;
+                }
+
+                // Loop de ressonância com amortecimento natural de corda de níquel
+                const damp = 0.9945;
+                let idx = 0;
+                let lpState = 0;
+                for (let i = 0; i < len; i++) {
+                    const curr = ring[idx];
+                    const next = ring[(idx + 1) % period];
+                    const avg = 0.5 * (curr + next);
+                    lpState = lpState * (0.34 - brightness * 0.22) + avg * (0.66 + brightness * 0.22);
+                    ring[idx] = lpState * damp;
+                    out[i] = curr;
+                    idx = (idx + 1) % period;
+                }
+                return buf;
+            },
+
+            init() {
+                if (this.ctx) return true;
+                try {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioCtx) {
+                        showToast('Áudio Web indisponível neste navegador.');
+                        return false;
+                    }
+                    const ctx = new AudioCtx();
+                    this.ctx = ctx;
+                    this.noiseBuffer = this.createNoiseBuffer(ctx);
+
+                    // Cadeia Master Analógica (calor de fita, sem estridência nos 3 kHz+)
+                    const master = ctx.createGain();
+                    master.gain.value = 0.72;
+                    this.masterGain = master;
+
+                    const warmNotch = ctx.createBiquadFilter();
+                    warmNotch.type = 'peaking';
+                    warmNotch.frequency.value = 3050;
+                    warmNotch.Q.value = 1.1;
+                    warmNotch.gain.value = -5.5;
+
+                    const tapeTone = ctx.createBiquadFilter();
+                    tapeTone.type = 'lowpass';
+                    tapeTone.frequency.value = 4800;
+                    tapeTone.Q.value = 0.55;
+                    this.tapeTone = tapeTone;
+
+                    const comp = ctx.createDynamicsCompressor();
+                    comp.threshold.value = -16;
+                    comp.knee.value = 18;
+                    comp.ratio.value = 3.2;
+                    comp.attack.value = 0.012;
+                    comp.release.value = 0.22;
+
+                    const analyser = ctx.createAnalyser();
+                    analyser.fftSize = 256;
+                    analyser.smoothingTimeConstant = 0.82;
+                    this.analyser = analyser;
+                    this.freqData = new Uint8Array(analyser.frequencyBinCount);
+
+                    master.connect(warmNotch);
+                    warmNotch.connect(tapeTone);
+                    tapeTone.connect(comp);
+                    comp.connect(analyser);
+                    analyser.connect(ctx.destination);
+
+                    // Efeito 1: Reverb de Molas (Spring Reverb)
+                    const springSend = ctx.createGain();
+                    springSend.gain.value = 0.42;
+                    const springPre = ctx.createBiquadFilter();
+                    springPre.type = 'bandpass';
+                    springPre.frequency.value = 1150;
+                    springPre.Q.value = 0.55;
+                    const convolver = ctx.createConvolver();
+                    convolver.buffer = this.createSpringReverbIR(ctx, 2.8);
+                    const springOut = ctx.createGain();
+                    springOut.gain.value = 0.55;
+
+                    springSend.connect(springPre);
+                    springPre.connect(convolver);
+                    convolver.connect(springOut);
+                    springOut.connect(master);
+                    this.springSend = springSend;
+
+                    // Efeito 2: Tape Echo escuro e derretido (com wow & flutter)
+                    const tapeSend = ctx.createGain();
+                    tapeSend.gain.value = 0.36;
+                    const delay = ctx.createDelay(1.2);
+                    delay.delayTime.value = (60 / this.bpm) * 0.75; // colcheia pontuada hipnótica
+                    const delayLP = ctx.createBiquadFilter();
+                    delayLP.type = 'lowpass';
+                    delayLP.frequency.value = 1650;
+                    const delayFB = ctx.createGain();
+                    delayFB.gain.value = 0.46;
+
+                    // LFO de wow & flutter na fita
+                    const tapeLfo = ctx.createOscillator();
+                    tapeLfo.type = 'sine';
+                    tapeLfo.frequency.value = 0.42;
+                    const tapeLfoGain = ctx.createGain();
+                    tapeLfoGain.gain.value = 0.0045;
+                    tapeLfo.connect(tapeLfoGain);
+                    tapeLfoGain.connect(delay.delayTime);
+                    tapeLfo.start();
+
+                    tapeSend.connect(delay);
+                    delay.connect(delayLP);
+                    delayLP.connect(delayFB);
+                    delayFB.connect(delay);
+                    delayLP.connect(master);
+                    delayLP.connect(springSend);
+
+                    this.tapeDelaySend = tapeSend;
+                    this.tapeDelayFeedback = delayFB;
+                    this.tapeDelayLfoGain = tapeLfoGain;
+
+                    // Efeito 3: Phaser Psicadélico (allpass em cascata)
+                    const phaserIn = ctx.createGain();
+                    const ap1 = ctx.createBiquadFilter();
+                    const ap2 = ctx.createBiquadFilter();
+                    ap1.type = 'allpass';
+                    ap2.type = 'allpass';
+                    ap1.frequency.value = 620;
+                    ap2.frequency.value = 1320;
+                    const phaserLfo = ctx.createOscillator();
+                    phaserLfo.type = 'sine';
+                    phaserLfo.frequency.value = 0.16;
+                    const phaserLfoGain = ctx.createGain();
+                    phaserLfoGain.gain.value = 340;
+                    phaserLfo.connect(phaserLfoGain);
+                    phaserLfoGain.connect(ap1.frequency);
+                    phaserLfoGain.connect(ap2.frequency);
+                    phaserLfo.start();
+
+                    phaserIn.connect(ap1);
+                    ap1.connect(ap2);
+                    ap2.connect(master);
+                    this.phaserLfoGain = phaserLfoGain;
+
+                    // Bus 1: Guitarra Solo Fuzz Germânio Aveludado + Acid Wah + Coluna 12"
+                    const fuzzBus = ctx.createGain();
+                    fuzzBus.gain.value = 0.52;
+                    const fuzzDrive = ctx.createWaveShaper();
+                    fuzzDrive.curve = this.makeFuzzCurve(34);
+                    fuzzDrive.oversample = '2x';
+                    const wahFilter = ctx.createBiquadFilter();
+                    wahFilter.type = 'bandpass';
+                    wahFilter.frequency.value = 840;
+                    wahFilter.Q.value = 3.4;
+
+                    const wahLfo = ctx.createOscillator();
+                    wahLfo.type = 'sine';
+                    wahLfo.frequency.value = 0.21;
+                    const wahLfoGain = ctx.createGain();
+                    wahLfoGain.gain.value = 640;
+                    wahLfo.connect(wahLfoGain);
+                    wahLfoGain.connect(wahFilter.frequency);
+                    wahLfo.start();
+
+                    const cabFuzz = ctx.createBiquadFilter();
+                    cabFuzz.type = 'lowpass';
+                    cabFuzz.frequency.value = 2550;
+                    cabFuzz.Q.value = 1.05;
+
+                    fuzzBus.connect(fuzzDrive);
+                    fuzzDrive.connect(wahFilter);
+                    wahFilter.connect(cabFuzz);
+                    cabFuzz.connect(master);
+                    cabFuzz.connect(springSend);
+                    cabFuzz.connect(tapeSend);
+                    cabFuzz.connect(phaserIn);
+
+                    this.fuzzBus = fuzzBus;
+                    this.wahFilter = wahFilter;
+                    this.wahLfoGain = wahLfoGain;
+
+                    // Bus 2: Guitarra Ritmo Limpa/Válvulas (acordes abertos quentes)
+                    const cleanBus = ctx.createGain();
+                    cleanBus.gain.value = 0.38;
+                    const cabClean = ctx.createBiquadFilter();
+                    cabClean.type = 'lowpass';
+                    cabClean.frequency.value = 2900;
+                    cleanBus.connect(cabClean);
+                    cabClean.connect(master);
+                    cabClean.connect(springSend);
+                    cabClean.connect(phaserIn);
+                    this.cleanGuitarBus = cleanBus;
+
+                    // Bus 3: Baixo Elétrico Quente
+                    const bassBus = ctx.createGain();
+                    bassBus.gain.value = 0.62;
+                    const bassLP = ctx.createBiquadFilter();
+                    bassLP.type = 'lowpass';
+                    bassLP.frequency.value = 520;
+                    bassBus.connect(bassLP);
+                    bassLP.connect(master);
+                    this.bassBus = bassBus;
+
+                    // Bus 4: Bateria Acústica de Sala
+                    const drumBus = ctx.createGain();
+                    drumBus.gain.value = 0.56;
+                    const drumWarm = ctx.createBiquadFilter();
+                    drumWarm.type = 'lowpass';
+                    drumWarm.frequency.value = 4400;
+                    drumBus.connect(drumWarm);
+                    drumWarm.connect(master);
+                    drumWarm.connect(springSend);
+                    this.drumBus = drumBus;
+
+                    // Bus 5: Órgão Vox Continental envolvente
+                    const organBus = ctx.createGain();
+                    organBus.gain.value = 0.22;
+                    const organLP = ctx.createBiquadFilter();
+                    organLP.type = 'lowpass';
+                    organLP.frequency.value = 1950;
+                    organBus.connect(organLP);
+                    organLP.connect(master);
+                    organLP.connect(springSend);
+                    organLP.connect(phaserIn);
+                    this.organBus = organBus;
+
+                    // Bus 6: Electric Jug Cavernoso (13th Floor Elevators)
+                    const jugBus = ctx.createGain();
+                    jugBus.gain.value = 0.44;
+                    jugBus.connect(master);
+                    jugBus.connect(springSend);
+                    jugBus.connect(tapeSend);
+                    this.jugBus = jugBus;
+
+                    // Drone Modal Contínuo em Mi (Sitar / Tanpura surreal de fundo)
+                    this.initModalDrone(ctx, phaserIn, springSend);
+
+                    this.updateTripParams(AppState.tripIntensity);
+                    return true;
+                } catch (err) {
+                    console.error('Erro ao inicializar Web Audio:', err);
+                    return false;
+                }
+            },
+
+            initModalDrone(ctx, phaserIn, springSend) {
+                const droneGain = ctx.createGain();
+                droneGain.gain.value = 0.0; // sobe suavemente ao ativar
+
+                const droneFilter = ctx.createBiquadFilter();
+                droneFilter.type = 'bandpass';
+                droneFilter.frequency.value = 390;
+                droneFilter.Q.value = 2.4;
+
+                const dLfo = ctx.createOscillator();
+                dLfo.type = 'sine';
+                dLfo.frequency.value = 0.09;
+                const dLfoGain = ctx.createGain();
+                dLfoGain.gain.value = 180;
+                dLfo.connect(dLfoGain);
+                dLfoGain.connect(droneFilter.frequency);
+                dLfo.start();
+
+                // Fundamental E2 (82.41), Quinta B2 (123.47) e Oitava E3 (164.81) com ligeiro batimento orgânico
+                [82.41, 123.47, 164.81].forEach((f, idx) => {
+                    const osc = ctx.createOscillator();
+                    osc.type = idx === 2 ? 'sawtooth' : 'triangle';
+                    osc.frequency.value = f * (1 + (idx - 1) * 0.0022);
+                    const g = ctx.createGain();
+                    g.gain.value = idx === 0 ? 0.42 : (idx === 1 ? 0.24 : 0.16);
+                    osc.connect(g);
+                    g.connect(droneFilter);
+                    osc.start();
+                });
+
+                droneFilter.connect(droneGain);
+                droneGain.connect(phaserIn);
+                droneGain.connect(springSend);
+
+                this.droneGain = droneGain;
+                this.droneFilter = droneFilter;
+            },
+
+            updateTripParams(tripVal) {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const t = Math.max(0.2, Math.min(1.6, tripVal));
+                if (this.tapeDelaySend) this.tapeDelaySend.gain.setTargetAtTime(0.28 + t * 0.30, now, 0.1);
+                if (this.tapeDelayFeedback) this.tapeDelayFeedback.gain.setTargetAtTime(Math.min(0.76, 0.36 + t * 0.26), now, 0.1);
+                if (this.tapeDelayLfoGain) this.tapeDelayLfoGain.gain.setTargetAtTime(0.003 + t * 0.006, now, 0.1);
+                if (this.phaserLfoGain) this.phaserLfoGain.gain.setTargetAtTime(220 + t * 380, now, 0.1);
+                if (this.wahLfoGain) this.wahLfoGain.gain.setTargetAtTime(320 + t * 460, now, 0.1);
+                if (this.droneGain && this.active) {
+                    this.droneGain.gain.setTargetAtTime(0.08 + t * 0.11, now, 0.25);
+                }
+            },
+
+            // Toca uma corda de guitarra/baixo Karplus-Strong com bend, vibrato seguro e swell opcional
+            playGuitarString(freq, time, opts = {}) {
+                if (!this.ctx) return;
+                const ctx = this.ctx;
+                const t = Math.max(ctx.currentTime + 0.002, time);
+                const duration = opts.duration || 1.8;
+                const gainVal = opts.gain || 0.25;
+                const targetBus = opts.bus || this.cleanGuitarBus;
+                if (!targetBus) return;
+
+                const buf = this.createPluckedStringBuffer(
+                    ctx,
+                    freq,
+                    duration,
+                    opts.brightness ?? 0.38,
+                    opts.pickPos ?? 0.34
+                );
+
+                const src = ctx.createBufferSource();
+                src.buffer = buf;
+
+                // Bend subtil de corda via playbackRate
+                if (opts.bendRatio && opts.bendRatio !== 1) {
+                    src.playbackRate.setValueAtTime(1, t);
+                    src.playbackRate.linearRampToValueAtTime(opts.bendRatio, t + Math.min(0.32, duration * 0.35));
+                    src.playbackRate.linearRampToValueAtTime(1, t + Math.min(0.75, duration * 0.72));
+                }
+
+                // Vibrato natural à prova de falhas (usa detune se for AudioParam, senão playbackRate)
+                if (opts.vibrato) {
+                    const vib = ctx.createOscillator();
+                    vib.type = 'sine';
+                    vib.frequency.value = 4.6;
+                    const vibGain = ctx.createGain();
+                    if (src.detune && typeof src.detune.setValueAtTime === 'function') {
+                        vibGain.gain.value = 22; // ±22 cêntimos
+                        vib.connect(vibGain);
+                        this.safeConnect(vibGain, src.detune);
+                    } else if (src.playbackRate && typeof src.playbackRate.setValueAtTime === 'function') {
+                        vibGain.gain.value = 0.012;
+                        vib.connect(vibGain);
+                        this.safeConnect(vibGain, src.playbackRate);
+                    }
+                    vib.start(t + 0.14);
+                    vib.stop(t + duration + 0.05);
+                }
+
+                const env = ctx.createGain();
+                const attack = opts.reverseSwell ? Math.min(0.55, duration * 0.45) : 0.008;
+                env.gain.setValueAtTime(0.0001, t);
+                env.gain.linearRampToValueAtTime(gainVal, t + attack);
+                env.gain.exponentialRampToValueAtTime(0.0008, t + duration);
+
+                src.connect(env);
+                this.safeConnect(env, targetBus);
+                src.start(t);
+                src.stop(t + duration + 0.06);
+            },
+
+            // Rasgueado real de acorde de guitarra (para baixo ou para cima)
+            playStrum(notes, time, upstroke = false, gain = 0.14) {
+                const ordered = upstroke ? [...notes].reverse() : notes;
+                ordered.forEach((f, idx) => {
+                    this.playGuitarString(f, time + idx * 0.024, {
+                        duration: 1.65,
+                        gain: gain * (upstroke ? 0.85 : 1.0),
+                        brightness: upstroke ? 0.44 : 0.34,
+                        bus: this.cleanGuitarBus
+                    });
+                });
+            },
+
+            // Electric Jug cavernoso (13th Floor Elevators) — sopro + ressonador oco microfonado
+            playElectricJug(time, pitch = 165, accent = 1.0) {
+                if (!this.ctx || !this.jugBus) return;
+                const ctx = this.ctx;
+                const t = Math.max(ctx.currentTime + 0.002, time);
+                const dur = 0.24;
+
+                // Sopro de ar filtrado
+                const noise = ctx.createBufferSource();
+                noise.buffer = this.noiseBuffer;
+
+                const jugRes = ctx.createBiquadFilter();
+                jugRes.type = 'bandpass';
+                jugRes.frequency.setValueAtTime(pitch * 0.85, t);
+                jugRes.frequency.exponentialRampToValueAtTime(pitch * 1.42, t + 0.09);
+                jugRes.frequency.exponentialRampToValueAtTime(pitch * 0.92, t + dur);
+                jugRes.Q.value = 11.5;
+
+                // Corpo oco da bilha (senoide subtil acoplada)
+                const bodyOsc = ctx.createOscillator();
+                bodyOsc.type = 'sine';
+                bodyOsc.frequency.setValueAtTime(pitch * 0.9, t);
+                bodyOsc.frequency.exponentialRampToValueAtTime(pitch * 1.38, t + 0.09);
+                bodyOsc.frequency.exponentialRampToValueAtTime(pitch * 0.95, t + dur);
+
+                const bodyGain = ctx.createGain();
+                bodyGain.gain.setValueAtTime(0.0001, t);
+                bodyGain.gain.linearRampToValueAtTime(0.16 * accent, t + 0.04);
+                bodyGain.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+
+                const airGain = ctx.createGain();
+                airGain.gain.setValueAtTime(0.0001, t);
+                airGain.gain.linearRampToValueAtTime(0.45 * accent, t + 0.035);
+                airGain.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+
+                noise.connect(jugRes);
+                jugRes.connect(airGain);
+                airGain.connect(this.jugBus);
+
+                bodyOsc.connect(bodyGain);
+                bodyGain.connect(this.jugBus);
+
+                noise.start(t);
+                noise.stop(t + dur + 0.03);
+                bodyOsc.start(t);
+                bodyOsc.stop(t + dur + 0.03);
+            },
+
+            // Órgão Vox Continental quente (acorde sustentado com vibrato suave)
+            playVoxOrgan(notes, time, duration = 2.5) {
+                if (!this.ctx || !this.organBus) return;
+                const ctx = this.ctx;
+                const t = Math.max(ctx.currentTime + 0.002, time);
+
+                notes.slice(0, 3).forEach((freq) => {
+                    const osc1 = ctx.createOscillator();
+                    const osc2 = ctx.createOscillator();
+                    osc1.type = 'triangle';
+                    osc2.type = 'sawtooth';
+                    osc1.frequency.setValueAtTime(freq, t);
+                    osc2.frequency.setValueAtTime(freq * 2, t);
+
+                    const mix1 = ctx.createGain();
+                    const mix2 = ctx.createGain();
+                    mix1.gain.value = 0.24;
+                    mix2.gain.value = 0.07;
+
+                    const env = ctx.createGain();
+                    env.gain.setValueAtTime(0.0001, t);
+                    env.gain.linearRampToValueAtTime(0.28, t + 0.22);
+                    env.gain.setValueAtTime(0.24, t + Math.max(0.25, duration - 0.35));
+                    env.gain.exponentialRampToValueAtTime(0.0008, t + duration);
+
+                    osc1.connect(mix1);
+                    osc2.connect(mix2);
+                    mix1.connect(env);
+                    mix2.connect(env);
+                    this.safeConnect(env, this.organBus);
+
+                    osc1.start(t);
+                    osc2.start(t);
+                    osc1.stop(t + duration + 0.04);
+                    osc2.stop(t + duration + 0.04);
+                });
+            },
+
+            // Bateria Acústica de Garagem 1967 (Bombo, Tarola quente, Prato macio, Pandeireta)
+            playKick(time, vel = 1.0) {
+                if (!this.ctx || !this.drumBus) return;
+                const ctx = this.ctx;
+                const t = Math.max(ctx.currentTime + 0.002, time);
+                const osc = ctx.createOscillator();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(118, t);
+                osc.frequency.exponentialRampToValueAtTime(46, t + 0.14);
+
+                const g = ctx.createGain();
+                g.gain.setValueAtTime(0.68 * vel, t);
+                g.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+
+                osc.connect(g);
+                g.connect(this.drumBus);
+                osc.start(t);
+                osc.stop(t + 0.34);
+            },
+
+            playSnare(time, vel = 0.85) {
+                if (!this.ctx || !this.drumBus) return;
+                const ctx = this.ctx;
+                const t = Math.max(ctx.currentTime + 0.002, time);
+
+                // Pele da tarola
+                const body = ctx.createOscillator();
+                body.type = 'triangle';
+                body.frequency.setValueAtTime(192, t);
+                body.frequency.exponentialRampToValueAtTime(122, t + 0.09);
+                const bg = ctx.createGain();
+                bg.gain.setValueAtTime(0.32 * vel, t);
+                bg.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+                body.connect(bg);
+                bg.connect(this.drumBus);
+
+                // Esteira de molas (ruído filtrado sem estridência)
+                const noise = ctx.createBufferSource();
+                noise.buffer = this.noiseBuffer;
+                const bp = ctx.createBiquadFilter();
+                bp.type = 'bandpass';
+                bp.frequency.value = 1850;
+                bp.Q.value = 0.8;
+                const ng = ctx.createGain();
+                ng.gain.setValueAtTime(0.36 * vel, t);
+                ng.gain.exponentialRampToValueAtTime(0.001, t + 0.19);
+                noise.connect(bp);
+                bp.connect(ng);
+                ng.connect(this.drumBus);
+
+                body.start(t); body.stop(t + 0.16);
+                noise.start(t); noise.stop(t + 0.21);
+            },
+
+            playHatOrTamb(time, isTamb = false, vel = 0.45) {
+                if (!this.ctx || !this.drumBus) return;
+                const ctx = this.ctx;
+                const t = Math.max(ctx.currentTime + 0.002, time);
+                const noise = ctx.createBufferSource();
+                noise.buffer = this.noiseBuffer;
+
+                const filt = ctx.createBiquadFilter();
+                filt.type = 'bandpass';
+                filt.frequency.value = isTamb ? 3800 : 3100;
+                filt.Q.value = isTamb ? 2.2 : 1.4;
+
+                const g = ctx.createGain();
+                const dur = isTamb ? 0.14 : 0.075;
+                g.gain.setValueAtTime(0.0001, t);
+                g.gain.linearRampToValueAtTime(0.22 * vel, t + 0.006);
+                g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+
+                noise.connect(filt);
+                filt.connect(g);
+                g.connect(this.drumBus);
+                noise.start(t);
+                noise.stop(t + dur + 0.02);
+                // 1. Bateria de garagem sombria e pesada (73 BPM, com flam e pulso circular)
+                if (step === 0 || step === 8 || (bar % 2 === 1 && step === 14) || (bar === 7 && step === 15)) {
+                    this.playKick(time, step === 0 ? 1.12 : 0.84);
+                }
+                if (step === 4 || step === 12) {
+                    // Flam subtil antes da tarola em compassos pares para sabor 60s
+                    if (bar % 2 === 0 && step === 12) {
+                        this.playSnare(time - 0.032, 0.36);
+                    }
+                    this.playSnare(time, 0.92);
+                }
+                if (step % 2 === 0 || step === 7 || step === 11) {
+                    this.playHatOrTamb(time, step === 12 || step === 4, step % 4 === 0 ? 0.42 : 0.22);
+                }
+
+                // 2. Baixo elétrico grave e arrastado (pedal em Mi + descidas cromáticas/menores)
+                if (step === 0 || step === 6 || step === 10 || (isTurnaround && step === 14)) {
+                    const bassNote = step === 14 ? chord.root * 0.94387 : chord.root;
+                    this.playGuitarString(bassNote, time, {
+                        duration: 1.45,
+                        gain: step === 0 ? 0.66 : 0.46,
+                        brightness: 0.20,
+                        pickPos: 0.22,
+                        bus: this.bassBus
+                    });
+                }
+
+                // 3. Guitarra Ritmo (rasgueados sombrios com pausas dramáticas)
+                if (step === 0) {
+                    this.playStrum(chord.notes, time, false, 0.14);
+                } else if (step === 8 && (bar === 2 || bar === 4 || bar === 6)) {
+                    this.playStrum(chord.notes, time, true, 0.09);
+                }
+
+                // 4. Órgão Vox Continental obscuro em nappas longas (com variação de registo no refrão/tensão)
+                if (step === 0 && (bar === 0 || bar === 2 || bar === 4 || bar === 6)) {
+                    const organNotes = bar === 4 || bar === 6
+                        ? chord.notes.map((n) => n * 1.498)
+                        : chord.notes;
+                    this.playVoxOrgan(organNotes, time, (60 / this.bpm) * 7.9);
+                }
+
+                // 5. Electric Jug cavernoso (mais contido e espectral, pontuando o fundo)
+                if (step === 3 || (bar % 2 === 1 && step === 11) || (bar === 5 && step === 14)) {
+                    const jugPitch = [123.47, 146.83, 116.54, 138.59][bar % 4];
+                    this.playElectricJug(time, jugPitch, 0.64);
+                }
+
+                // 6. Riff principal de Fuzz em oitavas/quintas sombrias + swells de fita invertida
+                const riffHit = this.mushroomRiff.find((r) => r.step === step);
+                if (riffHit) {
+                    const shift = (bar === 2 || bar === 3) ? 2 : (bar === 5 || bar === 6 ? 1 : 0);
+                    const baseIdx = (riffHit.deg + shift) % this.soloScale.length;
+                    const note = this.soloScale[baseIdx];
+                    const isHookHit = step === 0 || step === 8 || step === 14;
+
+                    this.playGuitarString(note, time, {
+                        duration: riffHit.dur,
+                        gain: isHookHit ? 0.39 : 0.28,
+                        brightness: 0.38,
+                        reverseSwell: riffHit.swell || (bar === 1 && step === 3),
+                        vibrato: isHookHit || riffHit.swell,
+                        bendRatio: riffHit.bend,
+                        bus: this.fuzzBus
+                    });
+
+                    // Dobragem em oitava/quinta sombria para o timbre denso de garagem
+                    if (isHookHit) {
+                        const octaveMult = bar === 3 || bar === 6 ? 2.0 : 1.498;
+                        this.playGuitarString(note * octaveMult, time + 0.022, {
+                            duration: riffHit.dur * 0.85,
+                            gain: 0.19,
+                            brightness: 0.32,
+                            vibrato: true,
+                            bus: this.fuzzBus
+                        });
+                    }
+                }
+            },
+
+            runScheduler() {
+                if (!this.active || !this.ctx) return;
+                const secPerSixteenth = (60 / this.bpm) / 4;
+                const lookahead = 0.12;
+
+                while (this.nextStepTime < this.ctx.currentTime + lookahead) {
+                    const stepToPlay = this.currentStep;
+                    const playTime = this.nextStepTime;
+                    // Avançar sempre antes de executar para impedir qualquer repetição infinita de erros
+                    this.currentStep = (this.currentStep + 1) % 128;
+                    this.nextStepTime += secPerSixteenth;
+                    try {
+                        this.scheduleStep(stepToPlay, playTime);
+                    } catch (err) {
+                        console.warn('Passo de áudio ignorado:', err);
+                    }
+                }
+            },
+
+            // Faísca interativa de guitarra fuzz ao clicar/tocar ou invocar figuras
+            triggerTouchSpark(nx = 0.5, ny = 0.5) {
+                if (!this.active || !this.ctx) return;
+                const idx = Math.floor(Math.max(0, Math.min(0.999, nx)) * this.soloScale.length);
+                const freq = this.soloScale[idx] * (ny < 0.45 ? 1.0 : 0.5);
+                const now = this.ctx.currentTime + 0.01;
+                this.playGuitarString(freq, now, {
+                    duration: 1.5,
+                    gain: 0.24,
+                    brightness: 0.38,
+                    reverseSwell: ny < 0.35,
+                    vibrato: true,
+                    bendRatio: 1.06,
+                    bus: this.fuzzBus
+                });
+            },
+
+            async toggle() {
+                if (this.active) {
+                    this.stop();
+                } else {
+                    await this.start();
+                }
+            },
+
+            async start() {
+                if (!this.init()) return;
+                try {
+                    if (this.ctx.state === 'suspended') {
+                        await this.ctx.resume();
+                    }
+                    this.active = true;
+                    AppState.audioActive = true;
+                    this.currentStep = 0;
+                    this.nextStepTime = this.ctx.currentTime + 0.06;
+
+                    if (this.droneGain) {
+                        this.droneGain.gain.setTargetAtTime(0.06 + AppState.tripIntensity * 0.09, this.ctx.currentTime, 0.4);
+                    }
+
+                    if (this.stepTimer) clearInterval(this.stepTimer);
+                    this.stepTimer = setInterval(() => this.runScheduler(), 25);
+
+                    DOM.btnAudio.classList.add('audio-active');
+                    DOM.btnAudio.setAttribute('aria-pressed', 'true');
+                    DOM.btnAudioLabel.textContent = 'Pausar Banda';
+                    showToast('Dark Side Psych ligada (73 BPM) ✦');
+                } catch (err) {
+                    console.error('Erro ao iniciar áudio:', err);
+                    showToast('Não foi possível iniciar o áudio.');
+                }
+            },
+
+            stop() {
+                this.active = false;
+                AppState.audioActive = false;
+                if (this.stepTimer) {
+                    clearInterval(this.stepTimer);
+                    this.stepTimer = null;
+                }
+                if (this.ctx && this.droneGain) {
+                    this.droneGain.gain.setTargetAtTime(0.0, this.ctx.currentTime, 0.15);
+                }
+                DOM.btnAudio.classList.remove('audio-active');
+                DOM.btnAudio.setAttribute('aria-pressed', 'false');
+                DOM.btnAudioLabel.textContent = 'Ligar Banda Psych';
+                AppState.audioBass = 0;
+                AppState.audioMid = 0;
+                AppState.audioHigh = 0;
+                DOM.eqBars.forEach((bar) => { bar.style.height = '6px'; });
+            },
+
+            sampleEnergy() {
+                if (!this.active || !this.analyser || !this.freqData) {
+                    // Pulso visual subtil mesmo em silêncio
+                    const idle = (Math.sin(AppState.time * 2.4) * 0.5 + 0.5) * 0.16;
+                    AppState.audioBass += (idle - AppState.audioBass) * 0.1;
+                    AppState.audioMid += (idle * 0.7 - AppState.audioMid) * 0.1;
+                    return;
+                }
+                this.analyser.getByteFrequencyData(this.freqData);
+                const avg = (start, end) => {
+                    let sum = 0;
+                    for (let i = start; i < end && i < this.freqData.length; i++) sum += this.freqData[i];
+                    return sum / Math.max(1, end - start) / 255;
+                };
+                const bass = avg(1, 8);
+                const mid = avg(8, 28);
+                const high = avg(28, 64);
+
+                AppState.audioBass += (bass - AppState.audioBass) * 0.28;
+                AppState.audioMid += (mid - AppState.audioMid) * 0.24;
+                AppState.audioHigh += (high - AppState.audioHigh) * 0.22;
+
+                if (DOM.eqBars.length >= 3) {
+                    DOM.eqBars[0].style.height = `${Math.round(5 + AppState.audioBass * 14)}px`;
+                    DOM.eqBars[1].style.height = `${Math.round(5 + AppState.audioMid * 15)}px`;
+                    DOM.eqBars[2].style.height = `${Math.round(5 + AppState.audioHigh * 16)}px`;
+                }
+            }
+        };
+
+        // -------------------------------------------------------------------------
+        // 4.5. CATÁLOGO & MOTOR DAS 9 FIGURAS PSICADÉLICAS MANIPULÁVEIS
+        //      (Mantêm-se sempre fora da zona central 2026-2027)
+        // -------------------------------------------------------------------------
+        const PSYCH_CATALOG = [
+            { id: 'flying_eye',  name: 'Olho Voador',  icon: '👁️', gestureName: '✋ Palma Aberta' },
+            { id: 'skull_roses', name: 'Caveira Rosas', icon: '💀', gestureName: '🤘 Rock / Cornos' },
+            { id: 'pop_lips',    name: 'Lábios Pop',   icon: '👄', gestureName: '👌 Pinça / OK' },
+            { id: 'peace',       name: 'Símbolo ☮',    icon: '☮️', gestureName: '✌️ Paz / Vitória' },
+            { id: 'scarab',      name: 'Escaravelho',  icon: '🪲', gestureName: '🤙 Shaka' },
+            { id: 'botany',      name: 'Botânica',     icon: '🌺', gestureName: '🤟 3 Dedos' },
+            { id: 'paisley',     name: 'Paisley',      icon: '🌀', gestureName: '☝️ Apontar' },
+            { id: 'mushroom',    name: 'Micologia',    icon: '🍄', gestureName: '👍 Polegar' },
+            { id: 'collage',     name: 'Colagem',      icon: '🌙', gestureName: '✊ Punho' }
+        ];
+
+        const PsychFigures = {
+            ctx: null,
+            width: 1,
+            height: 1,
+            figures: [],
+            maxFigures: 12,
+            figureTTL: 5.0,
+            fadeOutDuration: 1.0,
+            draggedFigure: null,
+            dragOffsetX: 0,
+            dragOffsetY: 0,
+            // Easter egg: Olho Voador autónomo que surge, atravessa o ecrã e se dissolve
+            easterEggEye: {
+                active: false,
+                cooldown: 11,
+                x: 0,
+                y: 0,
+                vx: 0,
+                vy: 0,
+                radius: 56,
+                scale: 0.1,
+                targetScale: 1.05,
+                rot: 0,
+                phase: 0,
+                hueOffset: 0,
+                life: 0,
+                maxLife: 5.4,
+                trailTimer: 0
+            },
+
+            init() {
+                const canvas = DOM.figuresCanvas;
+                if (!canvas) return;
+                this.ctx = canvas.getContext('2d');
+                this.resize();
+            },
+
+            resize() {
+                const canvas = DOM.figuresCanvas;
+                if (!canvas) return;
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                this.width = window.innerWidth;
+                this.height = window.innerHeight;
+                canvas.width = Math.max(1, Math.floor(this.width * dpr));
+                canvas.height = Math.max(1, Math.floor(this.height * dpr));
+                if (this.ctx) {
+                    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                }
+            },
+
+            clear() {
+                this.figures.forEach((f) => {
+                    Particles.burst(f.x, f.y, 10, 0.8);
+                });
+                this.figures = [];
+                this.draggedFigure = null;
+                showToast('Figuras psicadélicas dissolvidas ✦');
+            },
+
+            // Calcula a zona protegida elíptica à volta do lettering central (2026 → 2027 → Feliz Ano Novo)
+            getExclusionZone() {
+                const svgEl = DOM.crumbSvg;
+                if (svgEl) {
+                    const rect = svgEl.getBoundingClientRect();
+                    if (rect.width > 0 && rect.height > 0) {
+                        return {
+                            cx: rect.left + rect.width * 0.5,
+                            cy: rect.top + rect.height * 0.5,
+                            rx: Math.min(rect.width * 0.37, this.width * 0.33),
+                            ry: Math.min(rect.height * 0.34, this.height * 0.24)
+                        };
+                    }
+                }
+                return {
+                    cx: this.width * 0.5,
+                    cy: this.height * 0.46,
+                    rx: this.width * 0.28,
+                    ry: this.height * 0.21
+                };
+            },
+
+            // Projeta qualquer posição para fora da zona central 2026-2027, mantendo a figura visível no ecrã
+            keepOutsideCenter(x, y, marginRadius = 60, fallbackAngle = 0) {
+                const zone = this.getExclusionZone();
+                const padX = Math.max(36, Math.min(marginRadius * 0.72, this.width * 0.14));
+                const padTop = Math.max(54, marginRadius * 0.75);
+                const padBottom = Math.max(padTop + 40, this.height - Math.max(105, marginRadius * 0.85));
+
+                const erx = Math.max(40, zone.rx + marginRadius * 0.82);
+                const ery = Math.max(40, zone.ry + marginRadius * 0.82);
+
+                const dx = x - zone.cx;
+                const dy = y - zone.cy;
+                const nx = dx / erx;
+                const ny = dy / ery;
+                const normDist = Math.hypot(nx, ny);
+
+                let px = x;
+                let py = y;
+                let pushed = false;
+                const outNx = normDist > 0.001 ? nx / normDist : Math.cos(fallbackAngle);
+                const outNy = normDist > 0.001 ? ny / normDist : Math.sin(fallbackAngle);
+
+                if (normDist < 1) {
+                    pushed = true;
+                    px = zone.cx + outNx * erx;
+                    py = zone.cy + outNy * ery;
+
+                    // Se a projeção horizontal sair do ecrã (ex.: telemóvel), desliza para cima ou para baixo do lettering
+                    if (px < padX || px > this.width - padX) {
+                        px = Math.max(padX, Math.min(this.width - padX, px));
+                        const remX = (px - zone.cx) / erx;
+                        if (Math.abs(remX) < 0.99) {
+                            const reqY = Math.sqrt(Math.max(0, 1 - remX * remX)) * ery;
+                            const preferDown = outNy >= 0;
+                            const downY = zone.cy + reqY;
+                            const upY = zone.cy - reqY;
+                            if (preferDown && downY <= padBottom) {
+                                py = downY;
+                            } else if (!preferDown && upY >= padTop) {
+                                py = upY;
+                            } else {
+                                py = Math.abs(upY - padTop) < Math.abs(downY - padBottom) ? upY : downY;
+                            }
+                        }
+                    }
+
+                    // Se a projeção vertical sair dos limites, empurra lateralmente se houver margem
+                    if (py < padTop || py > padBottom) {
+                        py = Math.max(padTop, Math.min(padBottom, py));
+                        const remY = (py - zone.cy) / ery;
+                        if (Math.abs(remY) < 0.99) {
+                            const reqX = Math.sqrt(Math.max(0, 1 - remY * remY)) * erx;
+                            const rightX = zone.cx + reqX;
+                            const leftX = zone.cx - reqX;
+                            if (outNx >= 0 && rightX <= this.width - padX) {
+                                px = rightX;
+                            } else if (outNx < 0 && leftX >= padX) {
+                                px = leftX;
+                            }
+                        }
+                    }
+                }
+
+                px = Math.max(padX, Math.min(this.width - padX, px));
+                py = Math.max(padTop, Math.min(padBottom, py));
+
+                return { x: px, y: py, pushed, nx: outNx, ny: outNy };
+            },
+
+            spawn(typeId, x, y, initialRot = 0) {
+                const meta = PSYCH_CATALOG.find((c) => c.id === typeId) || PSYCH_CATALOG[0];
+                const baseRadius = Math.min(this.width, this.height) * 0.092;
+                const clampedR = Math.max(46, Math.min(92, baseRadius));
+                const rawX = x ?? this.width * (0.2 + Math.random() * 0.6);
+                const rawY = y ?? this.height * (0.2 + Math.random() * 0.5);
+                const safePos = this.keepOutsideCenter(rawX, rawY, clampedR * 1.05, Math.random() * Math.PI * 2);
+
+                const fig = {
+                    uid: Date.now() + Math.random(),
+                    type: meta.id,
+                    label: meta.name,
+                    x: safePos.x,
+                    y: safePos.y,
+                    targetX: safePos.x,
+                    targetY: safePos.y,
+                    vx: (Math.random() - 0.5) * 28,
+                    vy: (Math.random() - 0.5) * 22,
+                    radius: clampedR,
+                    scale: 0.08,
+                    targetScale: 0.95 + Math.random() * 0.28,
+                    rot: initialRot,
+                    targetRot: initialRot,
+                    rotSpeed: (Math.random() - 0.5) * 0.35,
+                    phase: Math.random() * Math.PI * 2,
+                    hueOffset: Math.random() * 360,
+                    grabbedBy: null,
+                    bornAt: AppState.time,
+                    ttl: this.figureTTL,
+                    life: this.figureTTL
+                };
+
+                this.figures.push(fig);
+                if (this.figures.length > this.maxFigures) {
+                    const removed = this.figures.shift();
+                    if (removed) Particles.burst(removed.x, removed.y, 10, 0.7);
+                }
+
+                // Onda líquida, partículas Day-Glo e faísca sonora
+                const nx = Math.max(0, Math.min(1, fig.x / Math.max(1, this.width)));
+                const ny = Math.max(0, Math.min(1, fig.y / Math.max(1, this.height)));
+                AppState.rippleX = nx;
+                AppState.rippleY = ny;
+                AppState.rippleStrength = 0.95;
+                Particles.burst(fig.x, fig.y, 18, 1.15);
+                PsychAudio.triggerTouchSpark(nx, ny);
+
+                return fig;
+            },
+
+            findNearest(x, y, maxDist = 140) {
+                let best = null;
+                let bestD = maxDist;
+                for (let i = this.figures.length - 1; i >= 0; i--) {
+                    const f = this.figures[i];
+                    const d = Math.hypot(f.x - x, f.y - y);
+                    const hitRadius = Math.max(maxDist, f.radius * f.scale * 1.15);
+                    if (d < hitRadius && d < bestD) {
+                        bestD = d;
+                        best = f;
+                    }
+                }
+                return best;
+            },
+
+            // Manipulação interativa por rato/toque (arrastar figuras já invocadas)
+            tryPointerGrab(x, y) {
+                const hit = this.findNearest(x, y, 88);
+                if (hit) {
+                    this.draggedFigure = hit;
+                    this.dragOffsetX = hit.x - x;
+                    this.dragOffsetY = hit.y - y;
+                    const idx = this.figures.indexOf(hit);
+                    if (idx >= 0) {
+                        this.figures.splice(idx, 1);
+                        this.figures.push(hit);
+                    }
+                    return true;
+                }
+                return false;
+            },
+
+            updatePointerDrag(x, y) {
+                if (!this.draggedFigure) return;
+                const f = this.draggedFigure;
+                const safe = this.keepOutsideCenter(
+                    x + this.dragOffsetX,
+                    y + this.dragOffsetY,
+                    f.radius * f.scale,
+                    f.phase
+                );
+                f.targetX = safe.x;
+                f.targetY = safe.y;
+                f.x += (f.targetX - f.x) * 0.4;
+                f.y += (f.targetY - f.y) * 0.4;
+                f.vx = 0;
+                f.vy = 0;
+            },
+
+            releasePointerDrag() {
+                this.draggedFigure = null;
+            },
+
+            // Manipulação independente por cada mão detetada via webcam (ambas podem gerar e conduzir figuras)
+            applyHandManipulation(handsInfo) {
+                this.figures.forEach((f) => { f.grabbedBy = null; });
+
+                if (!handsInfo || handsInfo.length === 0) {
+                    return;
+                }
+
+                const claimed = new Set();
+
+                handsInfo.forEach((h) => {
+                    let fig = (h.attachedFigure && this.figures.includes(h.attachedFigure) && !claimed.has(h.attachedFigure))
+                        ? h.attachedFigure
+                        : null;
+
+                    if (!fig) {
+                        // Procura a figura mais próxima ainda livre para esta mão
+                        let best = null;
+                        let bestD = 165;
+                        for (let i = this.figures.length - 1; i >= 0; i--) {
+                            const cand = this.figures[i];
+                            if (claimed.has(cand)) continue;
+                            const d = Math.hypot(cand.x - h.palmX, cand.y - h.palmY);
+                            if (d < bestD) {
+                                bestD = d;
+                                best = cand;
+                            }
+                        }
+                        fig = best;
+                    }
+
+                    if (fig) {
+                        claimed.add(fig);
+                        fig.grabbedBy = h.id;
+                        const safe = this.keepOutsideCenter(h.palmX, h.palmY, fig.radius * fig.targetScale, fig.phase);
+                        fig.targetX = safe.x;
+                        fig.targetY = safe.y;
+                        fig.x += (fig.targetX - fig.x) * 0.24;
+                        fig.y += (fig.targetY - fig.y) * 0.24;
+                        fig.targetRot = h.tiltAngle * 0.85;
+                        fig.rot += (fig.targetRot - fig.rot) * 0.16;
+                    }
+                });
+            },
+
+            dayglo(hue, lum = 55) {
+                const sch = ColorSchemeManager.getCurrent();
+                const idx = Math.abs(Math.floor(hue / 90)) % sch.colors.length;
+                return sch.colors[idx];
+            },
+
+            pal() {
+                return ColorSchemeManager.getCurrent();
+            },
+
+            // =================================================================
+            // DESENHO PROCEDURAL DAS 9 FIGURAS PSICADÉLICAS (ANOS 60 / CRUMB)
+            // =================================================================
+
+            // 1. OLHO VOADOR
+            drawFlyingEye(ctx, r, t, h) {
+                const flap = Math.sin(t * 4.4) * 0.28;
+                const { colors: [c0, c1, c2, c3], ink } = this.pal();
+
+                [-1, 1].forEach((dir) => {
+                    ctx.save();
+                    ctx.scale(dir, 1);
+                    ctx.rotate(flap);
+
+                    const wingCols = [c0, c3, c1];
+                    for (let f = 0; f < 3; f++) {
+                        const fy = -r * 0.18 + f * r * 0.22;
+                        const len = r * (1.55 - f * 0.22);
+                        ctx.moveTo(r * 0.35, fy);
+                        ctx.quadraticCurveTo(len * 0.65, fy - r * (0.62 - f * 0.08), len, fy - r * (0.18 - f * 0.1));
+                        ctx.quadraticCurveTo(len * 0.72, fy + r * 0.30, r * 0.32, fy + r * 0.22);
+                        ctx.closePath();
+                        ctx.fillStyle = wingCols[f];
+                        ctx.fill();
+                        ctx.lineWidth = r * 0.08;
+                        ctx.strokeStyle = ink;
+                        ctx.stroke();
+                    }
+                    ctx.restore();
+                });
+
+                const eyeR = r * 0.58;
+                ctx.beginPath();
+                ctx.arc(0, 0, eyeR, 0, Math.PI * 2);
+                ctx.fillStyle = '#fff9e6';
+                ctx.fill();
+                ctx.lineWidth = r * 0.10;
+                ctx.strokeStyle = ink;
+                ctx.stroke();
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(0, 0, eyeR * 0.92, 0, Math.PI * 2);
+                ctx.clip();
+
+                const lookX = Math.sin(t * 1.3) * eyeR * 0.16;
+                const lookY = Math.cos(t * 1.1) * eyeR * 0.12;
+
+                ctx.strokeStyle = '#ff0099';
+                ctx.lineWidth = r * 0.025;
+                for (let v = 0; v < 6; v++) {
+                    const a = (v / 6) * Math.PI * 2 + 0.3;
+                    ctx.beginPath();
+                    ctx.moveTo(Math.cos(a) * eyeR * 0.95, Math.sin(a) * eyeR * 0.95);
+                    ctx.quadraticCurveTo(Math.cos(a + 0.2) * eyeR * 0.65, Math.sin(a + 0.2) * eyeR * 0.65, Math.cos(a) * eyeR * 0.45, Math.sin(a) * eyeR * 0.45);
+                    ctx.stroke();
+                }
+
+                const irisR = eyeR * 0.54;
+                const grad = ctx.createRadialGradient(lookX, lookY, irisR * 0.15, lookX, lookY, irisR);
+                grad.addColorStop(0, '#eeff00');
+                grad.addColorStop(0.5, '#39ff14');
+                grad.addColorStop(1, '#00f5ff');
+                ctx.beginPath();
+                ctx.arc(lookX, lookY, irisR, 0, Math.PI * 2);
+                ctx.fillStyle = grad;
+                ctx.fill();
+                ctx.lineWidth = r * 0.05;
+                ctx.strokeStyle = ink;
+                ctx.stroke();
+
+                const pupilR = irisR * (0.44 + AppState.audioBass * 0.22);
+                ctx.beginPath();
+                ctx.arc(lookX, lookY, pupilR, 0, Math.PI * 2);
+                ctx.fillStyle = ink;
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.arc(lookX - irisR * 0.26, lookY - irisR * 0.28, irisR * 0.18, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+
+                const blink = Math.pow(Math.max(0, Math.sin(t * 0.85)), 28);
+                if (blink > 0.02) {
+                    ctx.fillStyle = this.dayglo(h + 295, 52);
+                    ctx.fillRect(-eyeR, -eyeR, eyeR * 2, eyeR * 2 * blink);
+                    ctx.beginPath();
+                    ctx.moveTo(-eyeR, -eyeR + eyeR * 2 * blink);
+                    ctx.lineTo(eyeR, -eyeR + eyeR * 2 * blink);
+                    ctx.lineWidth = r * 0.08;
+                    ctx.strokeStyle = ink;
+                    ctx.stroke();
+                }
+                ctx.restore();
+            },
+
+            // 2. CAVEIRA COM ROSAS
+            drawSkullRoses(ctx, r, t) {
+                const { colors: [c0, c1, c2, c3], ink } = this.pal();
+
+                [-2.55, -2.1, -1.57, -1.05, -0.6].forEach((a) => {
+                    ctx.save();
+                    ctx.rotate(a);
+                    ctx.beginPath();
+                    ctx.moveTo(r * 0.55, 0);
+                    ctx.quadraticCurveTo(r * 0.95, -r * 0.22, r * 1.25, 0);
+                    ctx.quadraticCurveTo(r * 0.95, r * 0.22, r * 0.55, 0);
+                    ctx.fillStyle = c2;
+                    ctx.fill();
+                    ctx.lineWidth = r * 0.07;
+                    ctx.strokeStyle = ink;
+                    ctx.stroke();
+                    ctx.restore();
+                });
+
+                ctx.beginPath();
+                ctx.arc(0, -r * 0.14, r * 0.64, Math.PI * 0.82, Math.PI * 2.18);
+                ctx.quadraticCurveTo(r * 0.68, r * 0.30, r * 0.42, r * 0.44);
+                ctx.lineTo(r * 0.36, r * 0.78);
+                ctx.quadraticCurveTo(0, r * 0.92, -r * 0.36, r * 0.78);
+                ctx.lineTo(-r * 0.42, r * 0.44);
+                ctx.quadraticCurveTo(-r * 0.68, r * 0.30, -r * 0.54, r * 0.20);
+                ctx.closePath();
+
+                const skullGrad = ctx.createLinearGradient(0, -r * 0.75, 0, r * 0.85);
+                skullGrad.addColorStop(0, '#fff7cc');
+                skullGrad.addColorStop(1, '#ffd966');
+                ctx.fillStyle = skullGrad;
+                ctx.fill();
+                ctx.lineWidth = r * 0.10;
+                ctx.strokeStyle = ink;
+                ctx.stroke();
+
+                [-1, 1].forEach((dir) => {
+                    const ex = dir * r * 0.25;
+                    const ey = r * 0.02;
+                    ctx.beginPath();
+                    ctx.ellipse(ex, ey, r * 0.18, r * 0.21, dir * -0.15, 0, Math.PI * 2);
+                    ctx.fillStyle = ink;
+                    ctx.fill();
+
+                    ctx.save();
+                    ctx.translate(ex, ey);
+                    ctx.rotate(t * 2.2 * dir);
+                    ctx.fillStyle = dir < 0 ? c1 : c3;
+                    const sr = r * 0.12;
+                    ctx.beginPath();
+                    for (let i = 0; i < 4; i++) {
+                        const ang = (i * Math.PI) / 2;
+                        ctx.lineTo(Math.cos(ang) * sr, Math.sin(ang) * sr);
+                        ctx.lineTo(Math.cos(ang + Math.PI / 4) * sr * 0.35, Math.sin(ang + Math.PI / 4) * sr * 0.35);
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+                });
+
+                ctx.beginPath();
+                ctx.moveTo(0, r * 0.18);
+                ctx.lineTo(r * 0.10, r * 0.40);
+                ctx.lineTo(-r * 0.10, r * 0.40);
+                ctx.closePath();
+                ctx.fillStyle = ink;
+                ctx.fill();
+
+                ctx.strokeStyle = ink;
+                ctx.lineWidth = r * 0.06;
+                ctx.beginPath();
+                ctx.moveTo(-r * 0.28, r * 0.62);
+                ctx.lineTo(r * 0.28, r * 0.62);
+                for (let tx = -0.18; tx <= 0.19; tx += 0.12) {
+                    ctx.moveTo(r * tx, r * 0.50);
+                    ctx.lineTo(r * tx, r * 0.77);
+                }
+                ctx.stroke();
+
+                const roses = [
+                    { x: -r * 0.44, y: -r * 0.58, s: r * 0.30, col: c0 },
+                    { x: 0,         y: -r * 0.76, s: r * 0.36, col: c1 },
+                    { x: r * 0.44,  y: -r * 0.58, s: r * 0.30, col: c3 }
+                ];
+                roses.forEach((rose) => {
+                    ctx.save();
+                    ctx.translate(rose.x, rose.y);
+                    ctx.beginPath();
+                    ctx.arc(0, 0, rose.s, 0, Math.PI * 2);
+                    ctx.fillStyle = rose.col;
+                    ctx.fill();
+                    ctx.lineWidth = r * 0.07;
+                    ctx.strokeStyle = ink;
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    for (let a = 0; a < Math.PI * 4.2; a += 0.28) {
+                        const rad = (a / (Math.PI * 4.2)) * rose.s * 0.78;
+                        const px = Math.cos(a + t * 0.6) * rad;
+                        const py = Math.sin(a + t * 0.6) * rad;
+                        if (a === 0) ctx.moveTo(px, py);
+                        else ctx.lineTo(px, py);
+                    }
+                    ctx.lineWidth = r * 0.05;
+                    ctx.strokeStyle = ink;
+                    ctx.stroke();
+                    ctx.restore();
+                });
+            },
+
+            // 3. LÁBIOS POP
+            drawPopLips(ctx, r, t, h) {
+                const { colors: [c0, c1, c2, c3], ink } = this.pal();
+                const pulse = 1 + Math.sin(t * 3.4) * 0.05;
+                ctx.save();
+                ctx.scale(pulse, pulse);
+
+                ctx.beginPath();
+                ctx.ellipse(0, r * 0.05, r * 0.68, r * 0.34, 0, 0, Math.PI * 2);
+                ctx.fillStyle = ink;
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.roundRect(-r * 0.42, -r * 0.14, r * 0.84, r * 0.20, r * 0.08);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+                ctx.lineWidth = r * 0.04;
+                ctx.strokeStyle = ink;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(-r * 0.28, r * 0.14);
+                ctx.quadraticCurveTo(0, r * 0.02, r * 0.28, r * 0.14);
+                ctx.quadraticCurveTo(r * 0.24, r * 0.68, 0, r * 0.74);
+                ctx.quadraticCurveTo(-r * 0.24, r * 0.68, -r * 0.28, r * 0.14);
+                ctx.closePath();
+                ctx.fillStyle = c1;
+                ctx.fill();
+                ctx.lineWidth = r * 0.08;
+                ctx.strokeStyle = ink;
+                ctx.stroke();
+
+                const lipGrad = ctx.createLinearGradient(0, -r * 0.58, 0, r * 0.55);
+                lipGrad.addColorStop(0, c0);
+                lipGrad.addColorStop(0.55, c0);
+                lipGrad.addColorStop(1, c3);
+
+                ctx.beginPath();
+                ctx.moveTo(-r * 0.96, 0);
+                ctx.bezierCurveTo(-r * 0.68, -r * 0.66, -r * 0.22, -r * 0.58, 0, -r * 0.34);
+                ctx.bezierCurveTo(r * 0.22, -r * 0.58, r * 0.68, -r * 0.66, r * 0.96, 0);
+                ctx.quadraticCurveTo(r * 0.42, -r * 0.16, 0, -r * 0.10);
+                ctx.quadraticCurveTo(-r * 0.42, -r * 0.16, -r * 0.96, 0);
+                ctx.closePath();
+                ctx.fillStyle = lipGrad;
+                ctx.fill();
+                ctx.lineWidth = r * 0.09;
+                ctx.strokeStyle = ink;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(-r * 0.94, r * 0.02);
+                ctx.quadraticCurveTo(-r * 0.45, r * 0.16, 0, r * 0.18);
+                ctx.quadraticCurveTo(r * 0.45, r * 0.16, r * 0.94, r * 0.02);
+                ctx.bezierCurveTo(r * 0.72, r * 0.66, -r * 0.72, r * 0.66, -r * 0.94, r * 0.02);
+                ctx.closePath();
+                ctx.fillStyle = lipGrad;
+                ctx.fill();
+                ctx.lineWidth = r * 0.09;
+                ctx.strokeStyle = ink;
+                ctx.stroke();
+
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineCap = 'round';
+                ctx.lineWidth = r * 0.07;
+                ctx.beginPath();
+                ctx.moveTo(-r * 0.46, -r * 0.30);
+                ctx.quadraticCurveTo(-r * 0.24, -r * 0.40, -r * 0.14, -r * 0.28);
+                ctx.moveTo(r * 0.18, r * 0.36);
+                ctx.quadraticCurveTo(r * 0.42, r * 0.32, r * 0.56, r * 0.18);
+                ctx.stroke();
+
+                ctx.restore();
+            },
+
+            // 4. SÍMBOLO ☮
+            drawPeace(ctx, r, t, h) {
+                const { colors: [c0, c1, c2, c3], ink } = this.pal();
+
+                ctx.save();
+                ctx.rotate(t * 0.65);
+                const petals = 12;
+                for (let i = 0; i < petals; i++) {
+                    const a = (i / petals) * Math.PI * 2;
+                    ctx.beginPath();
+                    ctx.arc(Math.cos(a) * r * 0.92, Math.sin(a) * r * 0.92, r * 0.15, 0, Math.PI * 2);
+                    ctx.fillStyle = [c0, c1, c2, c3][i % 4];
+                    ctx.fill();
+                    ctx.lineWidth = r * 0.05;
+                    ctx.strokeStyle = ink;
+                    ctx.stroke();
+                }
+                ctx.restore();
+
+                ctx.beginPath();
+                ctx.arc(0, 0, r * 0.78, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(22, 0, 36, 0.55)';
+                ctx.fill();
+
+                const tracePeace = () => {
+                    ctx.beginPath();
+                    ctx.arc(0, 0, r * 0.78, 0, Math.PI * 2);
+                    ctx.moveTo(0, -r * 0.78);
+                    ctx.lineTo(0, r * 0.78);
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(-r * 0.56, r * 0.56);
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(r * 0.56, r * 0.56);
+                };
+
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+
+                tracePeace();
+                ctx.lineWidth = r * 0.30;
+                ctx.strokeStyle = ink;
+                ctx.stroke();
+
+                const pGrad = ctx.createLinearGradient(-r, -r, r, r);
+                pGrad.addColorStop(0, c3);
+                pGrad.addColorStop(0.5, c0);
+                pGrad.addColorStop(1, c1);
+                tracePeace();
+                ctx.lineWidth = r * 0.16;
+                ctx.strokeStyle = pGrad;
+                ctx.stroke();
+            },
+
+            // 5. ESCARAVELHO PSICADÉLICO
+            drawScarab(ctx, r, t, h) {
+                const { colors: [c0, c1, c2, c3], ink } = this.pal();
+                const buzz = Math.sin(t * 14) * 0.12;
+
+                ctx.save();
+                ctx.translate(0, -r * 0.88);
+                ctx.rotate(t * 1.4);
+                ctx.beginPath();
+                ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2);
+                ctx.fillStyle = c3;
+                ctx.fill();
+                ctx.lineWidth = r * 0.07;
+                ctx.strokeStyle = ink;
+                ctx.stroke();
+                ctx.restore();
+
+                [-1, 1].forEach((dir) => {
+                    ctx.save();
+                    ctx.scale(dir, 1);
+                    ctx.rotate(0.25 + buzz);
+                    ctx.beginPath();
+                    ctx.moveTo(r * 0.25, -r * 0.15);
+                    ctx.bezierCurveTo(r * 1.35, -r * 0.55, r * 1.45, r * 0.35, r * 0.32, r * 0.25);
+                    ctx.closePath();
+                    ctx.fillStyle = ColorSchemeManager.hexToRgba(c1, 0.72);
+                    ctx.fill();
+                    ctx.lineWidth = r * 0.07;
+                    ctx.strokeStyle = ink;
+                    ctx.stroke();
+
+                    ctx.lineWidth = r * 0.075;
+                    ctx.strokeStyle = ink;
+                    ctx.beginPath();
+                    ctx.moveTo(r * 0.22, -r * 0.45);
+                    ctx.quadraticCurveTo(r * 0.48, -r * 0.72, r * 0.24, -r * 0.88);
+                    ctx.moveTo(r * 0.36, 0);
+                    ctx.lineTo(r * 0.78, -r * 0.10);
+                    ctx.moveTo(r * 0.32, r * 0.38);
+                    ctx.lineTo(r * 0.74, r * 0.62);
+                    ctx.stroke();
+                    ctx.restore();
+                });
+
+                const shellGrad = ctx.createLinearGradient(-r * 0.5, -r * 0.5, r * 0.5, r * 0.7);
+                shellGrad.addColorStop(0, c2);
+                shellGrad.addColorStop(0.5, c1);
+                shellGrad.addColorStop(1, c0);
+
+                ctx.beginPath();
+                ctx.ellipse(0, r * 0.12, r * 0.48, r * 0.66, 0, 0, Math.PI * 2);
+                ctx.fillStyle = shellGrad;
+                ctx.fill();
+                ctx.lineWidth = r * 0.09;
+                ctx.strokeStyle = ink;
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(-r * 0.44, -r * 0.14);
+                ctx.quadraticCurveTo(0, -r * 0.32, r * 0.44, -r * 0.14);
+                ctx.moveTo(0, -r * 0.22);
+                ctx.lineTo(0, r * 0.76);
+                ctx.lineWidth = r * 0.07;
+                ctx.strokeStyle = ink;
+                ctx.stroke();
+
+                [-1, 1].forEach((dir) => {
+                    ctx.beginPath();
+                    ctx.arc(dir * r * 0.22, r * 0.22, r * 0.10, 0, Math.PI * 2);
+                    ctx.fillStyle = c3;
+                    ctx.fill();
+                    ctx.lineWidth = r * 0.04;
+                    ctx.strokeStyle = ink;
+                    ctx.stroke();
+                });
+            },
+
+            // 6. BOTÂNICA ESTILIZADA
+            drawBotany(ctx, r, t) {
+                const { colors: [c0, c1, c2, c3], ink } = this.pal();
+                ctx.save();
+                ctx.rotate(Math.sin(t * 2.2) * 0.1);
+
+                [-1, 1].forEach((dir) => {
+                    ctx.save();
+                    ctx.scale(dir, 1);
+
+                    ctx.beginPath();
+                    ctx.moveTo(0, r * 0.25);
+                    ctx.bezierCurveTo(r * 0.85, r * 0.10, r * 1.10, r * 0.65, r * 0.52, r * 0.92);
+                    ctx.bezierCurveTo(r * 0.20, r * 0.72, r * 0.10, r * 0.45, 0, r * 0.25);
+                    ctx.fillStyle = c2;
+                    ctx.fill();
+                    ctx.lineWidth = r * 0.08;
+                    ctx.strokeStyle = ink;
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.moveTo(r * 0.35, -r * 0.25);
+                    ctx.bezierCurveTo(r * 0.95, -r * 0.65, r * 1.05, -r * 0.15, r * 0.72, -r * 0.18);
+                    ctx.lineWidth = r * 0.07;
+                    ctx.strokeStyle = c1;
+                    ctx.stroke();
+                    ctx.restore();
+                });
+
+                for (let i = 0; i < 8; i++) {
+                    const a = (i / 8) * Math.PI * 2 + t * 0.35;
+                    ctx.save();
+                    ctx.rotate(a);
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.bezierCurveTo(r * 0.34, -r * 0.32, r * 0.34, -r * 0.92, 0, -r * 0.96);
+                    ctx.bezierCurveTo(-r * 0.34, -r * 0.92, -r * 0.34, -r * 0.32, 0, 0);
+                    ctx.fillStyle = i % 2 === 0 ? c0 : c3;
+                    ctx.fill();
+                    ctx.lineWidth = r * 0.075;
+                    ctx.strokeStyle = ink;
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                for (let i = 0; i < 6; i++) {
+                    const a = (i / 6) * Math.PI * 2 - t * 0.5;
+                    ctx.save();
+                    ctx.rotate(a);
+                    ctx.beginPath();
+                    ctx.ellipse(0, -r * 0.40, r * 0.14, r * 0.28, 0, 0, Math.PI * 2);
+                    ctx.fillStyle = c1;
+                    ctx.fill();
+                    ctx.lineWidth = r * 0.055;
+                    ctx.strokeStyle = ink;
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                ctx.beginPath();
+                ctx.arc(0, 0, r * 0.30, 0, Math.PI * 2);
+                ctx.fillStyle = c3;
+                ctx.fill();
+                ctx.lineWidth = r * 0.08;
+                ctx.strokeStyle = ink;
+                ctx.stroke();
+
+                ctx.restore();
+            },
+
+            // 7. PAISLEY / BOTEH
+            drawPaisley(ctx, r, t, h) {
+                const { colors: [c0, c1, c2, c3], ink } = this.pal();
+                const traceBoteh = (scale) => {
+                    ctx.beginPath();
+                    ctx.moveTo(0, -r * 0.98 * scale);
+                    ctx.bezierCurveTo(r * 0.72 * scale, -r * 0.95 * scale, r * 0.84 * scale, r * 0.22 * scale, 0, r * 0.92 * scale);
+                    ctx.bezierCurveTo(-r * 0.88 * scale, r * 0.95 * scale, -r * 0.92 * scale, -r * 0.10 * scale, -r * 0.18 * scale, -r * 0.48 * scale);
+                    ctx.bezierCurveTo(r * 0.18 * scale, -r * 0.64 * scale, -r * 0.22 * scale, -r * 0.96 * scale, 0, -r * 0.98 * scale);
+                    ctx.closePath();
+                };
+
+                const grad = ctx.createLinearGradient(-r, -r, r, r);
+                grad.addColorStop(0, c0);
+                grad.addColorStop(0.5, c1);
+                grad.addColorStop(1, c2);
+                traceBoteh(1.0);
+                ctx.fillStyle = grad;
+                ctx.fill();
+                ctx.lineWidth = r * 0.10;
+                ctx.strokeStyle = ink;
+                ctx.stroke();
+
+                ctx.save();
+                ctx.translate(0, r * 0.10);
+                traceBoteh(0.68);
+                ctx.fillStyle = c3;
+                ctx.fill();
+                ctx.lineWidth = r * 0.065;
+                ctx.strokeStyle = ink;
+                ctx.stroke();
+
+                ctx.translate(0, r * 0.06);
+                traceBoteh(0.42);
+                ctx.fillStyle = c1;
+                ctx.fill();
+                ctx.lineWidth = r * 0.05;
+                ctx.strokeStyle = ink;
+                ctx.stroke();
+                ctx.restore();
+
+                for (let i = 0; i < 7; i++) {
+                    const a = (i / 7) * Math.PI * 2 + t * 0.6;
+                    ctx.beginPath();
+                    ctx.arc(Math.cos(a) * r * 0.26, r * 0.28 + Math.sin(a) * r * 0.26, r * 0.065, 0, Math.PI * 2);
+                    ctx.fillStyle = c0;
+                    ctx.fill();
+                    ctx.lineWidth = r * 0.03;
+                    ctx.strokeStyle = ink;
+                    ctx.stroke();
+                }
+            },
+
+            // 8. MICOLOGIA PSICADÉLICA
+            drawMushroom(ctx, r, t, h) {
+                const { colors: [c0, c1, c2, c3], ink } = this.pal();
+
+                const drawSingleShroom = (ox, oy, sc, tilt, capCol) => {
+                    ctx.save();
+                    ctx.translate(ox, oy);
+                    ctx.rotate(tilt + Math.sin(t * 2.4 + ox) * 0.06);
+                    ctx.scale(sc, sc);
+
+                    ctx.beginPath();
+                    ctx.moveTo(-r * 0.20, -r * 0.05);
+                    ctx.bezierCurveTo(-r * 0.30, r * 0.38, -r * 0.34, r * 0.72, -r * 0.24, r * 0.86);
+                    ctx.quadraticCurveTo(0, r * 0.98, r * 0.26, r * 0.86);
+                    ctx.bezierCurveTo(r * 0.34, r * 0.68, r * 0.22, r * 0.32, r * 0.20, -r * 0.05);
+                    ctx.closePath();
+                    ctx.fillStyle = '#fff5cc';
+                    ctx.fill();
+                    ctx.lineWidth = r * 0.09;
+                    ctx.strokeStyle = ink;
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, r * 0.78, r * 0.22, 0, 0, Math.PI * 2);
+                    ctx.fillStyle = c2;
+                    ctx.fill();
+                    ctx.lineWidth = r * 0.075;
+                    ctx.strokeStyle = ink;
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.moveTo(-r * 0.82, 0);
+                    ctx.bezierCurveTo(-r * 0.84, -r * 0.95, r * 0.84, -r * 0.95, r * 0.82, 0);
+                    ctx.quadraticCurveTo(0, -r * 0.24, -r * 0.82, 0);
+                    ctx.closePath();
+                    ctx.fillStyle = capCol;
+                    ctx.fill();
+                    ctx.lineWidth = r * 0.095;
+                    ctx.strokeStyle = ink;
+                    ctx.stroke();
+
+                    const spots = [
+                        { x: -0.42, y: -0.26, s: 0.12 },
+                        { x: -0.05, y: -0.52, s: 0.15 },
+                        { x: 0.38,  y: -0.32, s: 0.13 },
+                        { x: 0.14,  y: -0.22, s: 0.09 }
+                    ];
+                    spots.forEach((sp) => {
+                        ctx.beginPath();
+                        ctx.arc(r * sp.x, r * sp.y, r * sp.s, 0, Math.PI * 2);
+                        ctx.fillStyle = c3;
+                        ctx.fill();
+                        ctx.lineWidth = r * 0.04;
+                        ctx.strokeStyle = ink;
+                        ctx.stroke();
+                    });
+
+                    ctx.restore();
+                };
+
+                drawSingleShroom(-r * 0.52, r * 0.24, 0.54, -0.28, c1);
+                drawSingleShroom(r * 0.52, r * 0.28, 0.50, 0.30, c3);
+                drawSingleShroom(0, -r * 0.04, 0.92, 0, c0);
+
+                for (let i = 0; i < 6; i++) {
+                    const phase = (t * 0.7 + i * 0.35) % 1;
+                    const sx = Math.sin(t * 2 + i * 1.9) * r * 0.65;
+                    const sy = r * 0.45 - phase * r * 1.15;
+                    ctx.beginPath();
+                    ctx.arc(sx, sy, r * 0.06 * (1 - phase * 0.4), 0, Math.PI * 2);
+                    ctx.fillStyle = i % 2 === 0 ? c2 : c3;
+                    ctx.fill();
+                }
+            },
+
+            // 9. COLAGEM SURREAL
+            drawCollage(ctx, r, t) {
+                const { colors: [c0, c1, c2, c3], ink } = this.pal();
+
+                ctx.save();
+                ctx.rotate(-0.35 + Math.sin(t * 1.2) * 0.08);
+                ctx.beginPath();
+                ctx.roundRect(-r * 1.10, -r * 0.16, r * 2.20, r * 0.34, r * 0.16);
+                ctx.fillStyle = c0;
+                ctx.fill();
+                ctx.lineWidth = r * 0.08;
+                ctx.strokeStyle = ink;
+                ctx.stroke();
+                ctx.restore();
+
+                ctx.save();
+                ctx.translate(-r * 0.36, -r * 0.06);
+                ctx.beginPath();
+                ctx.arc(0, 0, r * 0.56, 0.45, Math.PI * 2 - 0.45);
+                ctx.quadraticCurveTo(-r * 0.14, 0, Math.cos(0.45) * r * 0.56, Math.sin(0.45) * r * 0.56);
+                ctx.closePath();
+                ctx.fillStyle = c3;
+                ctx.fill();
+                ctx.lineWidth = r * 0.085;
+                ctx.strokeStyle = ink;
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(-r * 0.24, -r * 0.12, r * 0.075, 0, Math.PI * 2);
+                ctx.fillStyle = ink;
+                ctx.fill();
+                ctx.restore();
+
+                ctx.save();
+                ctx.translate(r * 0.46, -r * 0.42);
+                ctx.rotate(-0.38 + Math.sin(t * 1.8) * 0.12);
+                ctx.beginPath();
+                ctx.arc(0, 0, r * 0.30, 0, Math.PI * 2);
+                ctx.fillStyle = c1;
+                ctx.fill();
+                ctx.lineWidth = r * 0.07;
+                ctx.strokeStyle = ink;
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.ellipse(0, 0, r * 0.62, r * 0.16, 0, 0, Math.PI * 2);
+                ctx.lineWidth = r * 0.09;
+                ctx.strokeStyle = ink;
+                ctx.stroke();
+                ctx.lineWidth = r * 0.045;
+                ctx.strokeStyle = c2;
+                ctx.stroke();
+                ctx.restore();
+
+                ctx.save();
+                ctx.translate(r * 0.16, r * 0.42);
+                ctx.rotate(0.22 + Math.cos(t * 1.5) * 0.1);
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.arc(-r * 0.42, 0, r * 0.22, 0, Math.PI * 2);
+                ctx.moveTo(-r * 0.20, 0);
+                ctx.lineTo(r * 0.56, 0);
+                ctx.moveTo(r * 0.32, 0);
+                ctx.lineTo(r * 0.32, r * 0.22);
+                ctx.moveTo(r * 0.48, 0);
+                ctx.lineTo(r * 0.48, r * 0.18);
+                ctx.lineWidth = r * 0.14;
+                ctx.strokeStyle = ink;
+                ctx.stroke();
+                ctx.lineWidth = r * 0.07;
+                ctx.strokeStyle = c0;
+                ctx.stroke();
+                ctx.restore();
+            },
+
+            spawnFlyingEyeEasterEgg() {
+                const baseR = Math.max(46, Math.min(78, Math.min(this.width, this.height) * 0.075));
+                const fromLeft = Math.random() < 0.5;
+                const marginX = Math.max(40, baseR);
+                const startX = fromLeft ? marginX : this.width - marginX;
+                const startY = this.height * (0.14 + Math.random() * 0.62);
+                const safeStart = this.keepOutsideCenter(startX, startY, baseR * 0.9, fromLeft ? 0 : Math.PI);
+
+                const targetX = fromLeft ? this.width - marginX : marginX;
+                const targetY = this.height * (0.16 + Math.random() * 0.58);
+                const travelTime = 4.6 + Math.random() * 1.4;
+
+                const eye = this.easterEggEye;
+                eye.active = true;
+                eye.x = safeStart.x;
+                eye.y = safeStart.y;
+                eye.vx = (targetX - safeStart.x) / travelTime;
+                eye.vy = (targetY - safeStart.y) / travelTime;
+                eye.radius = baseR;
+                eye.scale = 0.08;
+                eye.targetScale = 1.08;
+                eye.rot = 0;
+                eye.phase = Math.random() * Math.PI * 2;
+                eye.hueOffset = Math.random() * 360;
+                eye.life = travelTime;
+                eye.maxLife = travelTime;
+                eye.trailTimer = 0;
+
+                const nx = Math.max(0, Math.min(1, eye.x / Math.max(1, this.width)));
+                const ny = Math.max(0, Math.min(1, eye.y / Math.max(1, this.height)));
+                AppState.rippleX = nx;
+                AppState.rippleY = ny;
+                AppState.rippleStrength = 0.55;
+                Particles.burst(eye.x, eye.y, 10, 0.75);
+                PsychAudio.triggerTouchSpark(nx, ny);
+            },
+
+            updateEasterEggEye(ctx, dt, t, bassScale) {
+                const eye = this.easterEggEye;
+                if (!eye.active) {
+                    eye.cooldown -= dt;
+                    if (eye.cooldown <= 0 && this.width > 120 && this.height > 120) {
+                        this.spawnFlyingEyeEasterEgg();
+                        eye.cooldown = 16 + Math.random() * 16;
+                    }
+                    return;
+                }
+
+                eye.life -= dt;
+                eye.phase += dt * 2.4;
+                eye.trailTimer += dt;
+
+                const waveVy = Math.sin(eye.phase * 1.35) * 42 * AppState.tripIntensity;
+                eye.x += eye.vx * dt;
+                eye.y += (eye.vy + waveVy) * dt;
+
+                // Mantém o voo fora da zona central 2026-2027
+                const safe = this.keepOutsideCenter(eye.x, eye.y, eye.radius * 0.9, eye.phase);
+                if (safe.pushed) {
+                    eye.x += (safe.x - eye.x) * 0.45;
+                    eye.y += (safe.y - eye.y) * 0.45;
+                }
+
+                const targetHeading = Math.atan2(eye.vy + waveVy * 0.5, eye.vx) * 0.22;
+                eye.rot += (targetHeading - eye.rot) * Math.min(1, dt * 4);
+
+                const fadeIn = Math.min(1, (eye.maxLife - eye.life) / 0.55);
+                const fadeOut = eye.life < 1.1 ? Math.max(0, eye.life / 1.1) : 1;
+                const alpha = Math.min(fadeIn, fadeOut);
+
+                eye.scale += (eye.targetScale - eye.scale) * Math.min(1, dt * 6);
+                const drawScale = eye.scale * bassScale * (0.65 + 0.35 * fadeOut);
+
+                if (eye.trailTimer >= 0.14) {
+                    eye.trailTimer = 0;
+                    Particles.burst(eye.x, eye.y, 2, 0.45);
+                }
+
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.translate(eye.x, eye.y);
+                ctx.rotate(eye.rot);
+                ctx.scale(drawScale, drawScale);
+                ctx.shadowColor = 'rgba(18, 0, 31, 0.55)';
+                ctx.shadowBlur = 18;
+                this.drawFlyingEye(ctx, eye.radius, t + eye.phase, (eye.hueOffset + t * 36) % 360);
+                ctx.restore();
+
+                if (eye.life <= 0 || eye.x < -eye.radius * 2 || eye.x > this.width + eye.radius * 2) {
+                    Particles.burst(eye.x, eye.y, 14, 0.85);
+                    eye.active = false;
+                }
+            },
+
+            updateAndRender(dt) {
+                if (!this.ctx) return;
+                const ctx = this.ctx;
+                ctx.clearRect(0, 0, this.width, this.height);
+
+                const t = AppState.time;
+                const bassScale = 1 + AppState.audioBass * 0.16;
+
+                // Easter egg autónomo do Olho Voador
+                this.updateEasterEggEye(ctx, dt, t, bassScale);
+
+                // Atualizar tempo de vida (TTL de 5s) e remover figuras expiradas
+                for (let i = this.figures.length - 1; i >= 0; i--) {
+                    const f = this.figures[i];
+                    const isManipulated = Boolean(f.grabbedBy || this.draggedFigure === f);
+
+                    if (!isManipulated) {
+                        f.life -= dt;
+                    } else if (f.life < this.fadeOutDuration + 0.5) {
+                        // Mantém a figura viva enquanto está a ser manipulada
+                        f.life = this.fadeOutDuration + 0.5;
+                    }
+
+                    if (f.life <= 0) {
+                        Particles.burst(f.x, f.y, 10, 0.75);
+                        if (this.draggedFigure === f) this.draggedFigure = null;
+                        this.figures.splice(i, 1);
+                    }
+                }
+
+                for (let i = 0; i < this.figures.length; i++) {
+                    const f = this.figures[i];
+                    f.phase += dt * 1.8;
+
+                    if (!f.grabbedBy && this.draggedFigure !== f) {
+                        f.x += (f.vx + Math.sin(f.phase) * 14 * AppState.tripIntensity) * dt;
+                        f.y += (f.vy + Math.cos(f.phase * 0.85) * 11 * AppState.tripIntensity) * dt;
+                        f.rot += f.rotSpeed * dt;
+
+                        // Desvia suavemente da zona central 2026-2027 para orbitar em volta do lettering
+                        const safe = this.keepOutsideCenter(f.x, f.y, f.radius * f.scale, f.phase);
+                        if (safe.pushed) {
+                            f.x += (safe.x - f.x) * 0.35;
+                            f.y += (safe.y - f.y) * 0.35;
+                            const dot = f.vx * safe.nx + f.vy * safe.ny;
+                            if (dot < 0) {
+                                f.vx -= 1.65 * dot * safe.nx;
+                                f.vy -= 1.65 * dot * safe.ny;
+                            }
+                        }
+
+                        const pad = f.radius * 0.7;
+                        if (f.x < pad) { f.x = pad; f.vx = Math.abs(f.vx); }
+                        if (f.x > this.width - pad) { f.x = this.width - pad; f.vx = -Math.abs(f.vx); }
+                        if (f.y < pad) { f.y = pad; f.vy = Math.abs(f.vy); }
+                        if (f.y > this.height - pad - 60) { f.y = this.height - pad - 60; f.vy = -Math.abs(f.vy); }
+                    } else {
+                        const safe = this.keepOutsideCenter(f.x, f.y, f.radius * f.scale, f.phase);
+                        if (safe.pushed) {
+                            f.x += (safe.x - f.x) * 0.55;
+                            f.y += (safe.y - f.y) * 0.55;
+                        }
+                    }
+
+                    f.scale += (f.targetScale - f.scale) * Math.min(1, dt * 8);
+
+                    const fadeFactor = f.life < this.fadeOutDuration
+                        ? Math.max(0, f.life / this.fadeOutDuration)
+                        : 1;
+                    const dissolveScale = 0.55 + 0.45 * fadeFactor;
+                    const drawScale = f.scale * bassScale * dissolveScale;
+                    const hue = (f.hueOffset + t * 32) % 360;
+
+                    ctx.save();
+                    ctx.globalAlpha = fadeFactor;
+                    ctx.translate(f.x, f.y);
+                    ctx.rotate(f.rot);
+                    ctx.scale(drawScale, drawScale);
+
+                    if (f.grabbedBy || this.draggedFigure === f) {
+                        ctx.save();
+                        ctx.beginPath();
+                        ctx.arc(0, 0, f.radius * 1.18, 0, Math.PI * 2);
+                        ctx.strokeStyle = '#00f5ff';
+                        ctx.lineWidth = 3;
+                        ctx.setLineDash([8, 6]);
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+
+                    ctx.shadowColor = 'rgba(18, 0, 31, 0.55)';
+                    ctx.shadowBlur = 16;
+
+                    switch (f.type) {
+                        case 'flying_eye':  this.drawFlyingEye(ctx, f.radius, t + f.phase, hue); break;
+                        case 'skull_roses': this.drawSkullRoses(ctx, f.radius, t + f.phase, hue); break;
+                        case 'pop_lips':    this.drawPopLips(ctx, f.radius, t + f.phase, hue); break;
+                        case 'peace':       this.drawPeace(ctx, f.radius, t + f.phase, hue); break;
+                        case 'scarab':      this.drawScarab(ctx, f.radius, t + f.phase, hue); break;
+                        case 'botany':      this.drawBotany(ctx, f.radius, t + f.phase, hue); break;
+                        case 'paisley':     this.drawPaisley(ctx, f.radius, t + f.phase, hue); break;
+                        case 'mushroom':    this.drawMushroom(ctx, f.radius, t + f.phase, hue); break;
+                        case 'collage':     this.drawCollage(ctx, f.radius, t + f.phase, hue); break;
+                    }
+
+                    ctx.restore();
+                }
+            }
+        };
+
+        // -------------------------------------------------------------------------
+        // 4.6. RECONHECIMENTO DE GESTOS VIA WEBCAM & ESQUELETO EM WIREFRAME
+        // -------------------------------------------------------------------------
+        const HandTracker = {
+            ctx: null,
+            width: 1,
+            height: 1,
+            handsModel: null,
+            stream: null,
+            active: false,
+            isProcessingFrame: false,
+            rawHands: [],
+            smoothedHands: [],
+
+            BONES: [
+                [0, 1], [1, 2], [2, 3], [3, 4],
+                [0, 5], [5, 6], [6, 7], [7, 8],
+                [0, 9], [9, 10], [10, 11], [11, 12],
+                [0, 13], [13, 14], [14, 15], [15, 16],
+                [0, 17], [17, 18], [18, 19], [19, 20],
+                [5, 9], [9, 13], [13, 17], [1, 5]
+            ],
+
+            PALM_TRIANGLES: [
+                [0, 1, 5],
+                [0, 5, 9],
+                [0, 9, 13],
+                [0, 13, 17],
+                [1, 2, 5]
+            ],
+
+            handStates: [
+                { candidate: null, holdTime: 0, spawnedForGesture: null, attachedFigure: null },
+                { candidate: null, holdTime: 0, spawnedForGesture: null, attachedFigure: null }
+            ],
+
+            init() {
+                const canvas = DOM.handCanvas;
+                if (!canvas) return;
+                this.ctx = canvas.getContext('2d');
+                this.resize();
+                this.buildGestureGuideUI();
+            },
+
+            resize() {
+                const canvas = DOM.handCanvas;
+                if (!canvas) return;
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                this.width = window.innerWidth;
+                this.height = window.innerHeight;
+                canvas.width = Math.max(1, Math.floor(this.width * dpr));
+                canvas.height = Math.max(1, Math.floor(this.height * dpr));
+                if (this.ctx) {
+                    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                }
+            },
+
+            buildGestureGuideUI() {
+                if (!DOM.gestureGrid) return;
+                DOM.gestureGrid.innerHTML = '';
+                PSYCH_CATALOG.forEach((item) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.dataset.gestureId = item.id;
+                    btn.className = 'gesture-card p-2 flex flex-col items-center justify-center text-center';
+                    btn.innerHTML = `
+                        <span class="text-xl leading-none mb-1">${item.icon}</span>
+                        <span class="text-[10px] text-[#eeff00] leading-tight">${item.name}</span>
+                        <span class="text-[9px] font-sans text-white/70 leading-tight mt-0.5">${item.gestureName}</span>
+                    `;
+                    btn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const rx = window.innerWidth * (0.14 + Math.random() * 0.72);
+                        const ry = window.innerHeight * (0.16 + Math.random() * 0.56);
+                        PsychFigures.spawn(item.id, rx, ry);
+                        showToast(`${item.icon} ${item.name} invocada!`);
+                    });
+                    DOM.gestureGrid.appendChild(btn);
+                });
+            },
+
+            highlightActiveGestures(activeIds) {
+                if (!DOM.gestureGrid) return;
+                const cards = DOM.gestureGrid.querySelectorAll('.gesture-card');
+                cards.forEach((card) => {
+                    card.classList.toggle('active-gesture', activeIds.includes(card.dataset.gestureId));
+                });
+            },
+
+            async toggle() {
+                if (this.active) {
+                    this.stop();
+                } else {
+                    await this.start();
+                }
+            },
+
+            async start() {
+                try {
+                    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                        showToast('Webcam indisponível neste navegador — usa o Guia ✋ para invocar figuras!');
+                        this.openGuide(true);
+                        return;
+                    }
+                    if (typeof Hands === 'undefined') {
+                        showToast('A carregar modelo de mãos... tenta novamente num segundo.');
+                        return;
+                    }
+
+                    showToast('A ligar webcam e rastreio wireframe das mãos...');
+                    const stream = await navigator.mediaDevices.getUserMedia({
+                        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+                        audio: false
+                    });
+                    this.stream = stream;
+                    DOM.webcamVideo.srcObject = stream;
+                    await DOM.webcamVideo.play();
+
+                    if (!this.handsModel) {
+                        this.handsModel = new Hands({
+                            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+                        });
+                        this.handsModel.setOptions({
+                            maxNumHands: 2,
+                            modelComplexity: 1,
+                            minDetectionConfidence: 0.65,
+                            minTrackingConfidence: 0.55
+                        });
+                        this.handsModel.onResults((results) => {
+                            this.rawHands = (results && Array.isArray(results.multiHandLandmarks))
+                                ? results.multiHandLandmarks
+                                : [];
+                        });
+                    }
+
+                    this.active = true;
+                    AppState.webcamActive = true;
+                    DOM.btnWebcam.classList.add('cam-active');
+                    DOM.btnWebcam.setAttribute('aria-pressed', 'true');
+                    DOM.btnWebcamLabel.textContent = 'Desligar Webcam';
+                    if (DOM.gestureLiveStatus) {
+                        DOM.gestureLiveStatus.textContent = 'Câmara ativa • Mostra as mãos!';
+                    }
+                    this.openGuide(true);
+                    showToast('Webcam ativa! Faz gestos para invocar & manipular figuras ✦');
+                    this.pumpVideoFrames();
+                } catch (err) {
+                    console.error('Erro ao iniciar webcam:', err);
+                    showToast('Permissão da webcam recusada ou indisponível. Usa o Guia ✋!');
+                    this.openGuide(true);
+                    this.stop(true);
+                }
+            },
+
+            stop(silent = false) {
+                this.active = false;
+                AppState.webcamActive = false;
+                this.rawHands = [];
+                this.smoothedHands = [];
+                this.handStates.forEach((st) => {
+                    if (!st) return;
+                    st.candidate = null;
+                    st.holdTime = 0;
+                    st.spawnedForGesture = null;
+                    st.attachedFigure = null;
+                });
+
+                if (this.stream) {
+                    this.stream.getTracks().forEach((track) => track.stop());
+                    this.stream = null;
+                }
+                if (DOM.webcamVideo) {
+                    DOM.webcamVideo.srcObject = null;
+                }
+                if (this.ctx) {
+                    this.ctx.clearRect(0, 0, this.width, this.height);
+                }
+                DOM.btnWebcam.classList.remove('cam-active');
+                DOM.btnWebcam.setAttribute('aria-pressed', 'false');
+                DOM.btnWebcamLabel.textContent = 'Webcam Gestos';
+                if (DOM.gestureLiveStatus) {
+                    DOM.gestureLiveStatus.textContent = 'Webcam desligada';
+                }
+                this.highlightActiveGestures([]);
+                if (!silent) {
+                    showToast('Reconhecimento de gestos desligado');
+                }
+            },
+
+            openGuide(forceOpen = null) {
+                if (!DOM.gestureDrawer) return;
+                const isCurrentlyClosed = DOM.gestureDrawer.classList.contains('closed');
+                const shouldOpen = forceOpen !== null ? forceOpen : isCurrentlyClosed;
+                DOM.gestureDrawer.classList.toggle('closed', !shouldOpen);
+                if (DOM.btnGuide) {
+                    DOM.btnGuide.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+                }
+            },
+
+            async pumpVideoFrames() {
+                if (!this.active) return;
+                if (!this.isProcessingFrame && this.handsModel && DOM.webcamVideo && DOM.webcamVideo.readyState >= 2) {
+                    this.isProcessingFrame = true;
+                    try {
+                        await this.handsModel.send({ image: DOM.webcamVideo });
+                    } catch (err) {
+                        console.warn('Frame MediaPipe ignorado:', err);
+                    } finally {
+                        this.isProcessingFrame = false;
+                    }
+                }
+                if (this.active) {
+                    requestAnimationFrame(() => this.pumpVideoFrames());
+                }
+            },
+
+            dist2D(a, b) {
+                return Math.hypot(a.x - b.x, a.y - b.y);
+            },
+
+            classifyGesture(lm) {
+                const wrist = lm[0];
+                const palmSize = Math.max(0.02, this.dist2D(wrist, lm[9]));
+
+                const isFingerUp = (tipIdx, pipIdx, mcpIdx) => {
+                    const dTip = this.dist2D(wrist, lm[tipIdx]);
+                    const dPip = this.dist2D(wrist, lm[pipIdx]);
+                    const dMcp = this.dist2D(wrist, lm[mcpIdx]);
+                    return dTip > dPip * 1.10 && dTip > dMcp * 1.32;
+                };
+
+                const indexUp  = isFingerUp(8, 6, 5);
+                const middleUp = isFingerUp(12, 10, 9);
+                const ringUp   = isFingerUp(16, 14, 13);
+                const pinkyUp  = isFingerUp(20, 18, 17);
+
+                const thumbOut = this.dist2D(lm[4], lm[17]) > this.dist2D(lm[2], lm[17]) * 1.16
+                    && this.dist2D(lm[4], lm[5]) > palmSize * 0.42;
+
+                const isPinch = this.dist2D(lm[4], lm[8]) < palmSize * 0.42;
+
+                if (isPinch && (middleUp || ringUp || pinkyUp)) return 'pop_lips';
+                if (thumbOut && indexUp && middleUp && ringUp && pinkyUp) return 'flying_eye';
+                if (indexUp && !middleUp && !ringUp && pinkyUp) return 'skull_roses';
+                if (thumbOut && !indexUp && !middleUp && !ringUp && pinkyUp) return 'scarab';
+                if (indexUp && middleUp && !ringUp && !pinkyUp) return 'peace';
+                if ((indexUp && middleUp && ringUp && !pinkyUp) || (!thumbOut && indexUp && middleUp && ringUp && pinkyUp)) return 'botany';
+                if (indexUp && !middleUp && !ringUp && !pinkyUp) return 'paisley';
+                if (thumbOut && !indexUp && !middleUp && !ringUp && !pinkyUp) return 'mushroom';
+                if (!thumbOut && !indexUp && !middleUp && !ringUp && !pinkyUp) return 'collage';
+                return null;
+            },
+
+            drawWireframeHand(ctx, pts, gestureId, holdProgress, handIndex) {
+                const sch = ColorSchemeManager.getCurrent();
+                const primaryColor = handIndex === 0 ? sch.colors[1] : sch.colors[0];
+                const accentColor = sch.colors[3];
+                const progressColor = sch.colors[2];
+
+                ctx.save();
+
+                // Malha triangular wireframe da palma
+                ctx.lineWidth = 1.1;
+                ctx.strokeStyle = ColorSchemeManager.hexToRgba(primaryColor, 0.45);
+                ctx.fillStyle = ColorSchemeManager.hexToRgba(primaryColor, 0.08);
+                this.PALM_TRIANGLES.forEach(([a, b, c]) => {
+                    ctx.beginPath();
+                    ctx.moveTo(pts[a].x, pts[a].y);
+                    ctx.lineTo(pts[b].x, pts[b].y);
+                    ctx.lineTo(pts[c].x, pts[c].y);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                });
+
+                // Ossos tubulares wireframe
+                ctx.shadowColor = primaryColor;
+                ctx.shadowBlur = 12;
+
+                this.BONES.forEach(([i, j]) => {
+                    const p1 = pts[i];
+                    const p2 = pts[j];
+                    const dx = p2.x - p1.x;
+                    const dy = p2.y - p1.y;
+                    const len = Math.max(1, Math.hypot(dx, dy));
+                    const nx = (-dy / len) * 3.0;
+                    const ny = (dx / len) * 3.0;
+
+                    ctx.strokeStyle = primaryColor;
+                    ctx.lineWidth = 1.4;
+                    ctx.beginPath();
+                    ctx.moveTo(p1.x + nx, p1.y + ny);
+                    ctx.lineTo(p2.x + nx, p2.y + ny);
+                    ctx.moveTo(p1.x - nx, p1.y - ny);
+                    ctx.lineTo(p2.x - nx, p2.y - ny);
+                    ctx.stroke();
+
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+                    ctx.lineWidth = 1.0;
+                    ctx.beginPath();
+                    ctx.moveTo(p1.x, p1.y);
+                    ctx.lineTo(p2.x, p2.y);
+                    ctx.stroke();
+                });
+
+                // Articulações geométricas
+                const fingerTips = [4, 8, 12, 16, 20];
+                pts.forEach((p, idx) => {
+                    const isTip = fingerTips.includes(idx);
+                    const isWrist = idx === 0;
+                    const r = isWrist ? 9 : (isTip ? 7.5 : 4.8);
+
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate(AppState.time * (isTip ? 2.2 : 0.8) + idx);
+
+                    ctx.beginPath();
+                    ctx.moveTo(0, -r);
+                    ctx.lineTo(r, 0);
+                    ctx.lineTo(0, r);
+                    ctx.lineTo(-r, 0);
+                    ctx.closePath();
+                    ctx.fillStyle = '#12001f';
+                    ctx.fill();
+                    ctx.lineWidth = isTip ? 2.0 : 1.4;
+                    ctx.strokeStyle = isTip ? accentColor : primaryColor;
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.arc(0, 0, isTip ? 2.2 : 1.4, 0, Math.PI * 2);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fill();
+                    ctx.restore();
+                });
+
+                // Anel de carregamento e etiqueta HUD
+                const palmX = (pts[0].x + pts[9].x) * 0.5;
+                const palmY = (pts[0].y + pts[9].y) * 0.5;
+
+                if (gestureId) {
+                    const meta = PSYCH_CATALOG.find((c) => c.id === gestureId);
+                    if (holdProgress > 0 && holdProgress < 1) {
+                        ctx.beginPath();
+                        ctx.arc(palmX, palmY, 26, -Math.PI / 2, -Math.PI / 2 + holdProgress * Math.PI * 2);
+                        ctx.strokeStyle = progressColor;
+                        ctx.lineWidth = 3.5;
+                        ctx.stroke();
+                    }
+
+                    if (meta) {
+                        ctx.shadowBlur = 0;
+                        const label = `${meta.icon} ${meta.name}`;
+                        ctx.font = '700 12px "Shrikhand", sans-serif';
+                        const tw = ctx.measureText(label).width;
+                        const bx = pts[0].x - tw * 0.5 - 10;
+                        const by = pts[0].y + 18;
+
+                        ctx.fillStyle = 'rgba(22, 0, 36, 0.85)';
+                        ctx.strokeStyle = primaryColor;
+                        ctx.lineWidth = 1.8;
+                        ctx.beginPath();
+                        ctx.roundRect(bx, by, tw + 20, 24, 12);
+                        ctx.fill();
+                        ctx.stroke();
+
+                        ctx.fillStyle = accentColor;
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(label, pts[0].x, by + 12);
+                    }
+                }
+
+                ctx.restore();
+            },
+
+            updateAndRender(dt) {
+                if (!this.ctx) return;
+                const ctx = this.ctx;
+                ctx.clearRect(0, 0, this.width, this.height);
+
+                if (!this.active) return;
+
+                const handsList = Array.isArray(this.rawHands) ? this.rawHands : [];
+                const numHands = Math.min(handsList.length, 2);
+                const activeHandsInfo = [];
+                const activeGestureIds = [];
+
+                if (this.smoothedHands.length > numHands) {
+                    this.smoothedHands.length = numHands;
+                }
+                for (let k = numHands; k < this.handStates.length; k++) {
+                    if (this.handStates[k]) {
+                        this.handStates[k].candidate = null;
+                        this.handStates[k].holdTime = 0;
+                        this.handStates[k].spawnedForGesture = null;
+                        this.handStates[k].attachedFigure = null;
+                    }
+                }
+
+                for (let h = 0; h < numHands; h++) {
+                    const raw = handsList[h];
+                    if (!Array.isArray(raw) || raw.length < 21) continue;
+
+                    if (!this.handStates[h]) {
+                        this.handStates[h] = {
+                            candidate: null,
+                            holdTime: 0,
+                            spawnedForGesture: null,
+                            attachedFigure: null
+                        };
+                    }
+
+                    if (!this.smoothedHands[h] || this.smoothedHands[h].length !== raw.length) {
+                        this.smoothedHands[h] = raw.map((pt) => ({
+                            x: (1 - pt.x) * this.width,
+                            y: pt.y * this.height,
+                            z: pt.z
+                        }));
+                    } else {
+                        for (let i = 0; i < raw.length; i++) {
+                            const tx = (1 - raw[i].x) * this.width;
+                            const ty = raw[i].y * this.height;
+                            this.smoothedHands[h][i].x += (tx - this.smoothedHands[h][i].x) * 0.42;
+                            this.smoothedHands[h][i].y += (ty - this.smoothedHands[h][i].y) * 0.42;
+                            this.smoothedHands[h][i].z = raw[i].z;
+                        }
+                    }
+
+                    const pts = this.smoothedHands[h];
+                    const gestureId = this.classifyGesture(raw);
+                    const st = this.handStates[h];
+
+                    const palmX = (pts[0].x + pts[9].x) * 0.5;
+                    const palmY = (pts[0].y + pts[9].y) * 0.5;
+                    const palmSizePx = Math.hypot(pts[9].x - pts[0].x, pts[9].y - pts[0].y);
+                    const tiltAngle = Math.atan2(pts[9].y - pts[0].y, pts[9].x - pts[0].x) + Math.PI / 2;
+
+                    if (h === 0) {
+                        AppState.targetMouseX = Math.max(0, Math.min(1, palmX / Math.max(1, this.width)));
+                        AppState.targetMouseY = Math.max(0, Math.min(1, palmY / Math.max(1, this.height)));
+                    }
+
+                    const holdRequired = 0.32;
+                    if (gestureId) {
+                        activeGestureIds.push(gestureId);
+                        if (st.candidate === gestureId) {
+                            st.holdTime += dt;
+                            if (st.holdTime >= holdRequired && st.spawnedForGesture !== gestureId) {
+                                st.spawnedForGesture = gestureId;
+                                const spawned = PsychFigures.spawn(gestureId, palmX, palmY, tiltAngle * 0.5);
+                                st.attachedFigure = spawned;
+                                const meta = PSYCH_CATALOG.find((c) => c.id === gestureId);
+                                if (meta) {
+                                    showToast(`${meta.icon} ${meta.name} invocada!`, 1800);
+                                }
+                            }
+                        } else {
+                            st.candidate = gestureId;
+                            st.holdTime = 0;
+                        }
+                    } else {
+                        st.candidate = null;
+                        st.holdTime = 0;
+                        st.spawnedForGesture = null;
+                    }
+
+                    const holdProgress = st.spawnedForGesture === gestureId
+                        ? 1
+                        : Math.min(1, st.holdTime / holdRequired);
+
+                    this.drawWireframeHand(ctx, pts, gestureId, holdProgress, h);
+
+                    activeHandsInfo.push({
+                        id: h,
+                        palmX,
+                        palmY,
+                        palmSizePx,
+                        tiltAngle,
+                        gestureId,
+                        attachedFigure: st.attachedFigure
+                    });
+                }
+
+                PsychFigures.applyHandManipulation(activeHandsInfo);
+
+                this.highlightActiveGestures(activeGestureIds);
+                if (DOM.gestureLiveStatus) {
+                    if (activeHandsInfo.length === 0) {
+                        DOM.gestureLiveStatus.textContent = 'Câmara ativa • Mostra a mão!';
+                    } else if (activeGestureIds.length > 0) {
+                        const labels = [...new Set(activeGestureIds)]
+                            .map((id) => {
+                                const meta = PSYCH_CATALOG.find((c) => c.id === id);
+                                return meta ? `${meta.icon} ${meta.name}` : '';
+                            })
+                            .filter(Boolean)
+                            .join(' • ');
+                        DOM.gestureLiveStatus.textContent = labels ? `Detetado: ${labels}` : 'Mãos detetadas';
+                    } else {
+                        DOM.gestureLiveStatus.textContent = activeHandsInfo.length >= 2
+                            ? '2 mãos em wireframe detetadas'
+                            : 'Mão em wireframe detetada';
+                    }
+                }
+            }
+        };
+
+        // -------------------------------------------------------------------------
+        // 5. EVENTOS DE INTERAÇÃO (RATO, TOQUE, TECLADO E CONTROLOS)
+        // -------------------------------------------------------------------------
+        function setupInteractions() {
+            const handlePointerMove = (clientX, clientY) => {
+                AppState.targetMouseX = Math.max(0, Math.min(1, clientX / Math.max(1, window.innerWidth)));
+                AppState.targetMouseY = Math.max(0, Math.min(1, clientY / Math.max(1, window.innerHeight)));
+                PsychFigures.updatePointerDrag(clientX, clientY);
+                if (Math.random() < 0.28) {
+                    Particles.burst(clientX, clientY, 1, 0.5);
+                }
+            };
+
+            const handleStageTrigger = (clientX, clientY) => {
+                if (PsychFigures.tryPointerGrab(clientX, clientY)) {
+                    return;
+                }
+                const nx = Math.max(0, Math.min(1, clientX / Math.max(1, window.innerWidth)));
+                const ny = Math.max(0, Math.min(1, clientY / Math.max(1, window.innerHeight)));
+                AppState.rippleX = nx;
+                AppState.rippleY = ny;
+                AppState.rippleStrength = 1.0;
+                Particles.burst(clientX, clientY, 20, 1.05);
+                PsychAudio.triggerTouchSpark(nx, ny);
+            };
+
+            window.addEventListener('mousemove', (e) => {
+                handlePointerMove(e.clientX, e.clientY);
+            }, { passive: true });
+
+            window.addEventListener('mouseup', () => {
+                PsychFigures.releasePointerDrag();
+            });
+
+            if (DOM.stageWrapper) {
+                DOM.stageWrapper.addEventListener('mousedown', (e) => {
+                    handleStageTrigger(e.clientX, e.clientY);
+                });
+
+                DOM.stageWrapper.addEventListener('touchstart', (e) => {
+                    if (e.touches && e.touches.length > 0) {
+                        const touch = e.touches[0];
+                        handlePointerMove(touch.clientX, touch.clientY);
+                        handleStageTrigger(touch.clientX, touch.clientY);
+                    }
+                }, { passive: true });
+
+                DOM.stageWrapper.addEventListener('touchmove', (e) => {
+                    if (e.touches && e.touches.length > 0) {
+                        const touch = e.touches[0];
+                        handlePointerMove(touch.clientX, touch.clientY);
+                    }
+                }, { passive: true });
+            }
+
+            window.addEventListener('touchend', () => {
+                PsychFigures.releasePointerDrag();
+            }, { passive: true });
+
+            if (DOM.btnAudio) {
+                DOM.btnAudio.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    PsychAudio.toggle();
+                });
+            }
+
+            if (DOM.btnWebcam) {
+                DOM.btnWebcam.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    HandTracker.toggle();
+                });
+            }
+
+            if (DOM.btnGuide) {
+                DOM.btnGuide.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    HandTracker.openGuide();
+                });
+            }
+
+            if (DOM.btnCloseGuide) {
+                DOM.btnCloseGuide.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    HandTracker.openGuide(false);
+                });
+            }
+
+            if (DOM.btnClearFigures) {
+                DOM.btnClearFigures.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    PsychFigures.clear();
+                });
+            }
+
+            if (DOM.btnMorph) {
+                DOM.btnMorph.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    LetteringChoreography.jumpToNextMorph();
+                });
+            }
+
+            if (DOM.tripSlider) {
+                DOM.tripSlider.addEventListener('input', (e) => {
+                    const val = parseFloat(e.target.value);
+                    AppState.tripIntensity = val;
+                    PsychAudio.updateTripParams(val);
+                });
+            }
+
+            DOM.paletteChips.forEach((chip) => {
+                chip.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    ColorSchemeManager.setScheme(chip.dataset.scheme, true);
+                });
+            });
+
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    LetteringChoreography.jumpToNextMorph();
+                } else if (e.key.toLowerCase() === 'm') {
+                    PsychAudio.toggle();
+                } else if (e.key.toLowerCase() === 'c') {
+                    HandTracker.toggle();
+                } else if (e.key.toLowerCase() === 'p') {
+                    ColorSchemeManager.cycleNext();
+                }
+            });
+
+            window.addEventListener('resize', () => {
+                LiquidShow.resize();
+                Particles.resize();
+                PsychFigures.resize();
+                HandTracker.resize();
+            });
+        }
+
+        // -------------------------------------------------------------------------
+        // 6. LOOP PRINCIPAL DE ANIMAÇÃO
+        // -------------------------------------------------------------------------
+        function animate(timestamp) {
+            if (!AppState.lastTimestamp) AppState.lastTimestamp = timestamp;
+            const rawDt = (timestamp - AppState.lastTimestamp) / 1000;
+            const dt = Math.min(Math.max(rawDt, 0), 0.05);
+            AppState.lastTimestamp = timestamp;
+            AppState.time += dt;
+
+            AppState.mouseX += (AppState.targetMouseX - AppState.mouseX) * 0.08;
+            AppState.mouseY += (AppState.targetMouseY - AppState.mouseY) * 0.08;
+            AppState.rippleStrength *= Math.pow(0.08, dt);
+
+            PsychAudio.sampleEnergy();
+            ColorSchemeManager.update(dt);
+
+            LetteringChoreography.update(dt);
+            LiquidShow.render();
+            Particles.updateAndRender(dt);
+            PsychFigures.updateAndRender(dt);
+            HandTracker.updateAndRender(dt);
+
+            requestAnimationFrame(animate);
+        }
+
+        // -------------------------------------------------------------------------
+        // 7. LEITOR SPOTIFY EMBUTIDO COM LOOP AUTOMÁTICO
+        // -------------------------------------------------------------------------
+        const SpotifyLoopPlayer = {
+            trackId: '4fKiaoYOxv2Ys6tAeY1WZ8',
+            controller: null,
+            apiReady: false,
+
+            init() {
+                const dock = document.getElementById('spotify-dock');
+                const toggleBtn = document.getElementById('btn-spotify-toggle');
+
+                if (dock) {
+                    ['mousedown', 'touchstart', 'click'].forEach((evt) => {
+                        dock.addEventListener(evt, (e) => e.stopPropagation());
+                    });
+                }
+
+                if (toggleBtn && dock) {
+                    toggleBtn.addEventListener('click', () => {
+                        const minimized = dock.classList.toggle('minimized');
+                        toggleBtn.textContent = minimized ? '▴' : '▾';
+                    });
+                }
+
+                // Fallback para iframe padrão caso a API do Spotify não carregue a tempo
+                setTimeout(() => {
+                    if (!this.apiReady) {
+                        this.mountFallbackIframe();
+                    }
+                }, 3500);
+            },
+
+            mountWithAPI(IFrameAPI) {
+                if (this.apiReady) return;
+                const container = document.getElementById('spotify-embed-container');
+                if (!container || !IFrameAPI || typeof IFrameAPI.createController !== 'function') return;
+
+                this.apiReady = true;
+                container.innerHTML = '';
+
+                IFrameAPI.createController(
+                    container,
+                    {
+                        uri: `spotify:track:${this.trackId}`,
+                        width: '100%',
+                        height: 80,
+                        theme: '0'
+                    },
+                    (EmbedController) => {
+                        this.controller = EmbedController;
+                        let hasStarted = false;
+                        let lastPosition = 0;
+                        let isLooping = false;
+
+                        EmbedController.addListener('playback_update', (e) => {
+                            const data = e && e.data ? e.data : {};
+                            const isPaused = Boolean(data.isPaused);
+                            const position = Number(data.position) || 0;
+                            const duration = Number(data.duration) || 0;
+
+                            if (!isPaused && position > 400) {
+                                hasStarted = true;
+                                lastPosition = position;
+                                isLooping = false;
+                            }
+
+                            const reachedEnd = duration > 0 && position >= duration - 550;
+                            const resetAfterEnd = duration > 0 && isPaused && position === 0 && lastPosition >= duration - 2200;
+
+                            if (hasStarted && !isLooping && (reachedEnd || resetAfterEnd)) {
+                                isLooping = true;
+                                lastPosition = 0;
+                                try {
+                                    EmbedController.seek(0);
+                                    EmbedController.play();
+                                } catch (err) {
+                                    console.warn('Erro ao repetir faixa Spotify:', err);
+                                }
+                                setTimeout(() => { isLooping = false; }, 1200);
+                            }
+                        });
+                    }
+                );
+            },
+
+            mountFallbackIframe() {
+                const container = document.getElementById('spotify-embed-container');
+                if (!container || container.childElementCount > 0) return;
+                const iframe = document.createElement('iframe');
+                iframe.style.borderRadius = '12px';
+                iframe.src = `https://open.spotify.com/embed/track/${this.trackId}?utm_source=generator&theme=0`;
+                iframe.width = '100%';
+                iframe.height = '80';
+                iframe.frameBorder = '0';
+                iframe.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+                iframe.loading = 'lazy';
+                container.appendChild(iframe);
+            }
+        };
+
+        window.onSpotifyIframeApiReady = (IFrameAPI) => {
+            SpotifyLoopPlayer.mountWithAPI(IFrameAPI);
+        };
+
+        // -------------------------------------------------------------------------
+        // ARRANQUE SEGURO NO WINDOW.ONLOAD
+        // -------------------------------------------------------------------------
+        window.onload = function () {
+            try {
+                ColorSchemeManager.init();
+                LiquidShow.init();
+                LiquidShow.resize();
+                Particles.init();
+                PsychFigures.init();
+                HandTracker.init();
+                SpotifyLoopPlayer.init();
+                setupInteractions();
+                requestAnimationFrame(animate);
+            } catch (err) {
+                console.error('Erro na inicialização da experiência:', err);
+                showToast('Erro ao inicializar a experiência visual.');
+            }
+        };
+    </script>
+</body>
+</html>
