@@ -1,0 +1,4045 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kyle's Quest v3.2 — Arkham (3Com PalmPilot 1997)</title>
+  <style>
+    :root {
+      --studio-light: #2b3038;
+      --studio-mid: #1d2026;
+      --studio-dark: #111317;
+      --chassis-hi: #4f545b;
+      --chassis-mid: #3a3e44;
+      --chassis-low: #272a2f;
+      --chassis-edge: #1a1c20;
+      --lcd-bg: #95a389;
+      --lcd-silk: #8d9b81;
+      --lcd-ink: #182016;
+      --lcd-mid: #7b8970;
+      --el-bg: #0f2b24;
+      --el-ink: #54f5c6;
+      --power-teal: #49a69c;
+      --power-teal-dark: #2c736b;
+      --accent: #4df0c0;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 42%, var(--studio-light) 0%, var(--studio-mid) 58%, var(--studio-dark) 100%);
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow-x: hidden;
+      padding: 16px 10px 24px 10px;
+    }
+
+    /* Stage wrapper holding PalmPilot */
+    .pilot-stage {
+      position: relative;
+      width: min(94vw, 392px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-bottom: 10px;
+    }
+
+    /* Authentic 1997 3Com PalmPilot Chassis */
+    .palm-pilot {
+      position: relative;
+      width: 100%;
+      background:
+        radial-gradient(rgba(255,255,255,0.035) 1px, transparent 0) 0 0 / 3px 3px,
+        linear-gradient(155deg, #4b5057 0%, #3b3f45 28%, #2e3237 72%, #23262b 100%);
+      border-radius: 9px 9px 7px 7px;
+      padding: 12px 18px 16px 18px;
+      border: 1.5px solid #1c1f23;
+      box-shadow:
+        0 26px 46px rgba(0, 0, 0, 0.65),
+        0 8px 18px rgba(0, 0, 0, 0.5),
+        inset 0 2px 2px rgba(255, 255, 255, 0.2),
+        inset 2px 0 3px rgba(255, 255, 255, 0.08),
+        inset -2px 0 4px rgba(0, 0, 0, 0.45),
+        inset 0 -3px 6px rgba(0, 0, 0, 0.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 2;
+    }
+
+    /* Stylus silo ridge on upper-right chassis edge */
+    .palm-pilot::after {
+      content: "";
+      position: absolute;
+      top: 4px;
+      right: -5px;
+      width: 5px;
+      height: 22px;
+      background: linear-gradient(180deg, #4a4f56, #26292e);
+      border-radius: 0 3px 3px 0;
+      box-shadow: 2px 3px 5px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Recessed Dark Dock/Cradle Skirt at Bottom */
+    .pilot-dock-skirt {
+      width: 89%;
+      height: 18px;
+      margin-top: -4px;
+      background: linear-gradient(180deg, #16181c 0%, #24272c 45%, #181a1e 100%);
+      border-radius: 0 0 6px 6px;
+      box-shadow:
+        0 16px 28px rgba(0, 0, 0, 0.55),
+        inset 0 2px 4px rgba(0, 0, 0, 0.85),
+        inset 0 -1px 1px rgba(255, 255, 255, 0.12);
+      z-index: 1;
+    }
+
+    /* Top Branding Bar: PalmPilot & 3Com */
+    .pilot-brand-bar {
+      width: 100%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding: 0 14px 8px 14px;
+    }
+
+    .logo-palmpilot {
+      font-family: "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+      font-weight: 800;
+      font-size: 19px;
+      letter-spacing: -0.04em;
+      color: #e6eaef;
+      line-height: 1;
+      text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.7);
+      display: inline-flex;
+      align-items: baseline;
+    }
+
+    .logo-palmpilot .dot-sep {
+      display: inline-block;
+      width: 2.5px;
+      height: 2.5px;
+      background: #e6eaef;
+      border-radius: 50%;
+      margin: 0 1.5px;
+      align-self: center;
+    }
+
+    .logo-palmpilot .pilot-word {
+      border-bottom: 1.5px solid rgba(230, 234, 239, 0.8);
+      padding-bottom: 1px;
+    }
+
+    .logo-3com {
+      font-family: "Helvetica Neue", Arial, sans-serif;
+      font-weight: 800;
+      font-size: 12px;
+      letter-spacing: -0.02em;
+      color: #e4e8ed;
+      line-height: 1;
+      padding-bottom: 2px;
+      border-bottom: 2px solid #d5dbe2;
+      text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.65);
+    }
+
+    /* Sunken Dark Bezel Framing Unified Glass Panel */
+    .pilot-bezel {
+      width: 100%;
+      background: linear-gradient(180deg, #1b1e22 0%, #24282e 100%);
+      border-radius: 5px;
+      padding: 6px;
+      box-shadow:
+        inset 0 4px 9px rgba(0, 0, 0, 0.9),
+        inset 2px 0 5px rgba(0, 0, 0, 0.7),
+        inset -2px 0 5px rgba(0, 0, 0, 0.7),
+        0 1px 0 rgba(255, 255, 255, 0.16);
+    }
+
+    /* Unified Olive-Grey LCD + Silkscreen Graffiti Glass */
+    .pilot-glass {
+      position: relative;
+      width: 100%;
+      background: linear-gradient(160deg, #9ba98f 0%, var(--lcd-bg) 55%, #89977d 100%);
+      border-radius: 2px;
+      overflow: hidden;
+      border: 1px solid #161a14;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
+      transition: background 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .pilot-glass.backlight {
+      background: linear-gradient(160deg, #12362d 0%, var(--el-bg) 60%, #0a1f1a 100%);
+      box-shadow:
+        inset 0 0 18px rgba(84, 245, 198, 0.28),
+        0 0 18px rgba(84, 245, 198, 0.3);
+    }
+
+    /* Subtle LCD scanline / glass sheen */
+    .pilot-glass::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.12) 0%, transparent 40%, rgba(0,0,0,0.06) 100%);
+      pointer-events: none;
+    }
+
+    /* Active 160x160 Game LCD */
+    .lcd-active-area {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-bottom: 1.5px solid rgba(24, 32, 22, 0.45);
+    }
+
+    .pilot-glass.backlight .lcd-active-area {
+      border-bottom-color: rgba(84, 245, 198, 0.4);
+    }
+
+    canvas#lcd {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    /* Integrated PalmPilot Silkscreen Graffiti Area */
+    .graffiti-strip {
+      width: 100%;
+      padding: 6px 7px 7px 7px;
+      display: grid;
+      grid-template-columns: 54px 1fr 54px;
+      gap: 6px;
+      align-items: stretch;
+      background: rgba(0, 0, 0, 0.035);
+    }
+
+    .silk-col {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .silk-icon-btn {
+      width: 52px;
+      background: transparent;
+      border: none;
+      padding: 2px 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      cursor: pointer;
+      color: var(--lcd-ink);
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+
+    .pilot-glass.backlight .silk-icon-btn {
+      color: var(--el-ink);
+    }
+
+    .silk-icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    .silk-circle {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: currentColor;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 0 1px rgba(0,0,0,0.12);
+    }
+
+    .silk-circle svg {
+      width: 17px;
+      height: 17px;
+      stroke: var(--lcd-bg);
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .pilot-glass.backlight .silk-circle svg {
+      stroke: var(--el-bg);
+    }
+
+    .silk-icon-btn.muted .silk-circle {
+      opacity: 0.45;
+    }
+
+    .silk-label {
+      font-family: "Arial Narrow", Arial, sans-serif;
+      font-size: 7.5px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      line-height: 1.05;
+      text-align: center;
+    }
+
+    /* Center Interactive Graffiti Writing Pad */
+    .graffiti-pad {
+      position: relative;
+      min-height: 76px;
+      border: 1.2px solid rgba(24, 32, 22, 0.72);
+      border-radius: 2px;
+      background: rgba(24, 32, 22, 0.04);
+      cursor: pointer;
+      touch-action: none;
+      overflow: hidden;
+    }
+
+    .pilot-glass.backlight .graffiti-pad {
+      border-color: rgba(84, 245, 198, 0.65);
+      background: rgba(84, 245, 198, 0.04);
+    }
+
+    .graffiti-pad:active {
+      background: rgba(24, 32, 22, 0.12);
+    }
+
+    /* Iconic top/bottom divider triangles separating abc and 123 */
+    .graf-tri-top, .graf-tri-bot {
+      position: absolute;
+      left: 64%;
+      width: 0;
+      height: 0;
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+
+    .graf-tri-top {
+      top: 0;
+      border-left: 4px solid transparent;
+      border-right: 4px solid transparent;
+      border-top: 5px solid var(--lcd-ink);
+    }
+
+    .graf-tri-bot {
+      bottom: 0;
+      border-left: 4px solid transparent;
+      border-right: 4px solid transparent;
+      border-bottom: 5px solid var(--lcd-ink);
+    }
+
+    .pilot-glass.backlight .graf-tri-top { border-top-color: var(--el-ink); }
+    .pilot-glass.backlight .graf-tri-bot { border-bottom-color: var(--el-ink); }
+
+    .graf-corner-abc, .graf-corner-123 {
+      position: absolute;
+      bottom: 3px;
+      font-family: monospace;
+      font-size: 8px;
+      font-weight: 700;
+      color: var(--lcd-ink);
+      opacity: 0.78;
+      pointer-events: none;
+      line-height: 1;
+    }
+
+    .pilot-glass.backlight .graf-corner-abc,
+    .pilot-glass.backlight .graf-corner-123 {
+      color: var(--el-ink);
+    }
+
+    .graf-corner-abc {
+      left: 4px;
+      transform: rotate(-32deg);
+      transform-origin: left bottom;
+    }
+
+    .graf-corner-123 {
+      right: 4px;
+      transform: rotate(32deg);
+      transform-origin: right bottom;
+    }
+
+    .graf-hint-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: monospace;
+      font-size: 8px;
+      letter-spacing: 0.04em;
+      color: var(--lcd-ink);
+      opacity: 0.35;
+      pointer-events: none;
+      text-align: center;
+      padding: 4px;
+    }
+
+    .pilot-glass.backlight .graf-hint-center {
+      color: var(--el-ink);
+    }
+
+    /* Authentic Bottom Hardware Button Row */
+    .pilot-hw-row {
+      position: relative;
+      width: 100%;
+      margin-top: 14px;
+      padding: 2px 6px 2px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    /* Iconic Teal Green Dotted Power Button on Bottom-Left Edge */
+    .pilot-power-btn {
+      position: absolute;
+      left: -17px;
+      bottom: 2px;
+      width: 22px;
+      height: 36px;
+      background: linear-gradient(135deg, #5ec0b5 0%, var(--power-teal) 55%, var(--power-teal-dark) 100%);
+      border: 1.5px solid #1a2122;
+      border-radius: 3px 4px 4px 3px;
+      box-shadow:
+        inset 1px 1px 1px rgba(255, 255, 255, 0.4),
+        inset -1px -2px 3px rgba(0, 0, 0, 0.4),
+        0 2px 4px rgba(0, 0, 0, 0.5);
+      cursor: pointer;
+      display: grid;
+      grid-template-columns: repeat(2, 3px);
+      grid-template-rows: repeat(3, 3px);
+      gap: 3px;
+      align-content: center;
+      justify-content: center;
+      padding: 0;
+      transition: transform 0.08s ease, box-shadow 0.15s ease;
+    }
+
+    .pilot-power-btn span {
+      width: 2.5px;
+      height: 2.5px;
+      border-radius: 50%;
+      background: #1b4d47;
+      box-shadow: 0 0.5px 0 rgba(255, 255, 255, 0.35);
+    }
+
+    .pilot-power-btn:active {
+      transform: translateX(1px);
+    }
+
+    .pilot-power-btn.on {
+      box-shadow:
+        0 0 10px rgba(84, 245, 198, 0.75),
+        inset 0 0 4px rgba(255, 255, 255, 0.65);
+    }
+
+    /* Sculpted Circular Well & Glossy Charcoal Round App Buttons */
+    .pilot-btn-well {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 60%, #1c1f23 0%, #2d3137 68%, #474c54 100%);
+      padding: 4px;
+      box-shadow:
+        inset 0 2px 5px rgba(0, 0, 0, 0.85),
+        0 1px 1px rgba(255, 255, 255, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pilot-round-btn {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      border: 1px solid #141619;
+      background: radial-gradient(circle at 35% 28%, #545a63 0%, #2d3137 52%, #191c20 100%);
+      box-shadow:
+        0 3px 5px rgba(0, 0, 0, 0.7),
+        inset 0 1.5px 2px rgba(255, 255, 255, 0.35),
+        inset 0 -2px 3px rgba(0, 0, 0, 0.65);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      color: #f1f5f9;
+      transition: transform 0.06s ease, box-shadow 0.06s ease;
+    }
+
+    .pilot-round-btn:active {
+      transform: translateY(1.5px) scale(0.96);
+      box-shadow:
+        0 1px 2px rgba(0, 0, 0, 0.8),
+        inset 0 1px 3px rgba(0, 0, 0, 0.7);
+    }
+
+    .pilot-round-btn svg {
+      width: 22px;
+      height: 22px;
+      stroke: #eef2f6;
+      fill: none;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.65));
+    }
+
+    /* Center Stacked Scroll Rocker Buttons */
+    .pilot-scroll-well {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 4px 5px;
+      border-radius: 10px;
+      background: rgba(18, 20, 24, 0.55);
+      box-shadow:
+        inset 0 2px 4px rgba(0, 0, 0, 0.8),
+        0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+
+    .pilot-scroll-btn {
+      width: 40px;
+      height: 17px;
+      border-radius: 6px;
+      border: 1px solid #121417;
+      background: linear-gradient(180deg, #525760 0%, #2d3137 55%, #1c1f23 100%);
+      box-shadow:
+        0 2px 3px rgba(0, 0, 0, 0.75),
+        inset 0 1px 1.5px rgba(255, 255, 255, 0.35);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      transition: transform 0.06s ease;
+    }
+
+    .pilot-scroll-btn:active {
+      transform: translateY(1.5px);
+      box-shadow: 0 0.5px 1px rgba(0, 0, 0, 0.85);
+    }
+
+    .pilot-scroll-btn::after {
+      content: "";
+      width: 0;
+      height: 0;
+      opacity: 0.45;
+    }
+
+    .pilot-scroll-btn.up::after {
+      border-left: 4px solid transparent;
+      border-right: 4px solid transparent;
+      border-bottom: 5px solid #cfd6df;
+    }
+
+    .pilot-scroll-btn.down::after {
+      border-left: 4px solid transparent;
+      border-right: 4px solid transparent;
+      border-top: 5px solid #cfd6df;
+    }
+
+    /* Subtle Control Legend Beneath the Device */
+    .kbd-hint {
+      font-size: 11px;
+      color: #cbd5e1;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(4px);
+      border-radius: 10px;
+      text-align: center;
+      max-width: 420px;
+      padding: 8px 12px;
+      line-height: 1.45;
+      margin-top: 6px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+
+    .kbd-hint strong {
+      color: #f1f5f9;
+    }
+
+    @media (max-width: 420px) {
+      .palm-pilot {
+        padding: 10px 13px 14px 13px;
+      }
+      .pilot-btn-well {
+        width: 42px;
+        height: 42px;
+      }
+      .pilot-scroll-btn {
+        width: 34px;
+      }
+      .pilot-power-btn {
+        left: -13px;
+        width: 18px;
+        height: 32px;
+      }
+    }
+
+    /* Casebook / Objectives Modal (pt-PT) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 9, 13, 0.8);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .casebook-card {
+      width: min(94vw, 520px);
+      max-height: 86vh;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 14px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .casebook-head {
+      padding: 14px 16px;
+      background: #1f252e;
+      border-bottom: 1px solid #30363d;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .casebook-head h2 {
+      margin: 0;
+      font-size: 15px;
+      color: #e6edf3;
+    }
+
+    .close-btn {
+      background: #30363d;
+      border: none;
+      color: #e6edf3;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .close-btn:hover {
+      background: #444c56;
+    }
+
+    .casebook-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      font-size: 13px;
+      line-height: 1.55;
+      color: #c9d1d9;
+    }
+
+    .lead-box {
+      background: #0d1117;
+      border: 1px solid #2b333d;
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+
+    .lead-box strong {
+      color: var(--accent);
+      display: block;
+      margin-bottom: 4px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .casebook-section {
+      margin-top: 12px;
+    }
+
+    .casebook-section h3 {
+      margin: 0 0 6px 0;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #8b949e;
+    }
+
+    .clue-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .clue-list li {
+      padding: 6px 8px;
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 6px;
+      font-size: 12px;
+    }
+
+    .clue-list li.done {
+      color: #7ee787;
+    }
+
+    .map-grid-ref {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .map-grid-ref div {
+      background: rgba(255, 255, 255, 0.03);
+      padding: 6px 8px;
+      border-radius: 6px;
+    }
+
+    .notes-tabs {
+      display: flex;
+      gap: 6px;
+      padding: 10px 16px 0 16px;
+      background: #1a2029;
+      border-bottom: 1px solid #30363d;
+    }
+
+    .notes-tab {
+      background: transparent;
+      border: 1px solid transparent;
+      border-bottom: none;
+      color: #8b949e;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 8px 8px 0 0;
+      cursor: pointer;
+    }
+
+    .notes-tab.active {
+      background: #161b22;
+      color: var(--accent);
+      border-color: #30363d;
+      margin-bottom: -1px;
+    }
+
+    .notes-links {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .note-link-card {
+      background: #0d1117;
+      border: 1px solid #2b333d;
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .note-link-card strong {
+      color: #e6edf3;
+      font-size: 13px;
+    }
+
+    .note-link-card a {
+      color: var(--accent);
+      font-size: 12px;
+      word-break: break-all;
+      text-decoration: none;
+    }
+
+    .note-link-card a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="pilot-stage" role="application" aria-label="3Com PalmPilot original com Kyle's Quest: Arkham">
+    <div class="palm-pilot">
+      <!-- Top Silkscreen Logos -->
+      <div class="pilot-brand-bar">
+        <div class="logo-palmpilot" aria-label="PalmPilot">
+          <span>Palm</span><span class="dot-sep"></span><span class="pilot-word">Pilot</span>
+        </div>
+        <div class="logo-3com" aria-label="3Com">3Com</div>
+      </div>
+
+      <!-- Unified Recessed Glass: 160x160 LCD + Graffiti Silkscreen -->
+      <div class="pilot-bezel">
+        <div id="lcdWrap" class="pilot-glass">
+          <div class="lcd-active-area">
+            <canvas id="lcd" width="160" height="160"></canvas>
+          </div>
+
+          <div class="graffiti-strip" aria-label="PalmPilot Silkscreen & Graffiti Area">
+            <!-- Left Silkscreen Column: Applications & Menu -->
+            <div class="silk-col">
+              <button class="silk-icon-btn" id="btnApps" title="Applications — Status / Inventário (I)">
+                <span class="silk-circle">
+                  <svg viewBox="0 0 24 24">
+                    <path d="M5 17c1-6 5-10 12-10"/>
+                    <polyline points="13 3 18 7 13 11"/>
+                  </svg>
+                </span>
+                <span class="silk-label">Applications</span>
+              </button>
+
+              <button class="silk-icon-btn" id="btnMenu" title="Menu — Guardar / Opções (M)">
+                <span class="silk-circle">
+                  <svg viewBox="0 0 24 24">
+                    <rect x="5" y="5" width="14" height="14" rx="1"/>
+                    <line x1="8" y1="9" x2="16" y2="9"/>
+                    <line x1="8" y1="13" x2="16" y2="13"/>
+                    <line x1="8" y1="16" x2="13" y2="16"/>
+                  </svg>
+                </span>
+                <span class="silk-label">Menu</span>
+              </button>
+            </div>
+
+            <!-- Center Graffiti Writing / Gesture Pad -->
+            <div class="graffiti-pad" id="graffitiPad" title="Área Graffiti — Deslize para mover ou toque para interagir">
+              <div class="graf-tri-top"></div>
+              <div class="graf-tri-bot"></div>
+              <span class="graf-corner-abc">abc</span>
+              <span class="graf-corner-123">123</span>
+              <div class="graf-hint-center">GRAFFITI<br>PAD</div>
+            </div>
+
+            <!-- Right Silkscreen Column: Calculator & Find -->
+            <div class="silk-col">
+              <button class="silk-icon-btn" id="btnCalc" title="Calculator — Alternar Som Piezo">
+                <span class="silk-circle">
+                  <svg viewBox="0 0 24 24">
+                    <rect x="5" y="4" width="14" height="16" rx="1"/>
+                    <line x1="8" y1="8" x2="16" y2="8"/>
+                    <line x1="9" y1="13" x2="9" y2="13.1"/>
+                    <line x1="15" y1="13" x2="15" y2="13.1"/>
+                    <line x1="9" y1="17" x2="9" y2="17.1"/>
+                    <line x1="15" y1="17" x2="15" y2="17.1"/>
+                  </svg>
+                </span>
+                <span class="silk-label">Calculator</span>
+              </button>
+
+              <button class="silk-icon-btn" id="btnFind" title="Find — Notas & Referências">
+                <span class="silk-circle">
+                  <svg viewBox="0 0 24 24">
+                    <circle cx="10.5" cy="10.5" r="5"/>
+                    <line x1="14.5" y1="14.5" x2="19" y2="19"/>
+                  </svg>
+                </span>
+                <span class="silk-label">Find</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Authentic Bottom Hardware Controls -->
+      <div class="pilot-hw-row" aria-label="Botões Físicos PalmPilot">
+        <!-- Teal Dotted Power / Backlight Button -->
+        <button class="pilot-power-btn" id="btnPower" title="Power / Retroiluminação EL (B)" aria-label="Ligar retroiluminação">
+          <span></span><span></span>
+          <span></span><span></span>
+          <span></span><span></span>
+        </button>
+
+        <!-- 1. Date Book -> Voltar / Status -->
+        <div class="pilot-btn-well">
+          <button class="pilot-round-btn" id="hwDateBook" title="Date Book — Voltar / Status (Esc)" aria-label="Voltar ou Status">
+            <svg viewBox="0 0 24 24">
+              <circle cx="11" cy="13" r="6"/>
+              <polyline points="11 10 11 13 13.5 14.5"/>
+              <path d="M14 5l5 3-2 4"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- 2. Address Book -> Esquerda (◀) -->
+        <div class="pilot-btn-well">
+          <button class="pilot-round-btn" id="hwAddress" title="Address Book — Mover Esquerda (◀)" aria-label="Esquerda">
+            <svg viewBox="0 0 24 24">
+              <path d="M7.5 4.5c-.8.8-1.2 2.4-.5 4.5.9 2.7 3.8 6.4 6.5 7.9 2 1.1 3.7 1.1 4.6.2l1.2-1.2-2.8-2.4-1.3 1.1c-1.5-.8-3.4-2.8-4.2-4.5l1.2-1.2-2.4-3-2.3-1.4z"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Center Scroll Rocker: Cima (▲) / Baixo (▼) -->
+        <div class="pilot-scroll-well">
+          <button class="pilot-scroll-btn up" id="hwScrollUp" title="Scroll Up — Mover Cima (▲)" aria-label="Cima"></button>
+          <button class="pilot-scroll-btn down" id="hwScrollDown" title="Scroll Down — Mover Baixo (▼)" aria-label="Baixo"></button>
+        </div>
+
+        <!-- 3. To Do List -> Direita (▶) -->
+        <div class="pilot-btn-well">
+          <button class="pilot-round-btn" id="hwToDo" title="To Do List — Mover Direita (▶)" aria-label="Direita">
+            <svg viewBox="0 0 24 24">
+              <path d="M7 5l11 3-3 11-11-3z"/>
+              <polyline points="8.5 9.5 10 11 12.5 8.5"/>
+              <line x1="12.5" y1="12" x2="15" y2="12.8"/>
+              <line x1="8" y1="13.5" x2="13.5" y2="15"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- 4. Memo Pad -> Ação / Selecionar -->
+        <div class="pilot-btn-well">
+          <button class="pilot-round-btn" id="hwMemo" title="Memo Pad — Ação / Selecionar (Enter/Espaço)" aria-label="Ação ou Selecionar">
+            <svg viewBox="0 0 24 24">
+              <path d="M6 7l10-2 2.5 11.5-10 2z"/>
+              <line x1="9" y1="9.5" x2="14.5" y2="8.5"/>
+              <line x1="9.8" y1="13" x2="15.2" y2="12"/>
+              <path d="M14 14l4-5"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recessed Cradle Base -->
+    <div class="pilot-dock-skirt"></div>
+  </div>
+
+  <div class="kbd-hint">
+    <strong>Botões PalmPilot:</strong> Botão verde = Luz EL · Relógio = Status/Voltar · Telefone = ◀ · Rocker = ▲/▼ · Lista = ▶ · Bloco = Ação<br>
+    <strong>Serigrafia:</strong> Applications (Status) · Menu (Guardar) · Calculator (Som) · Find (Notas) · Deslize no <em>Graffiti Pad</em> ou use Setas/WASD + Espaço.
+  </div>
+
+  <!-- Notes & Casebook Modal (pt-PT) -->
+  <div id="casebookModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="casebookTitle">
+    <div class="casebook-card">
+      <div class="casebook-head">
+        <h2 id="casebookTitle">Notas — Kyle's Quest &amp; Arkham</h2>
+        <button class="close-btn" id="closeCasebook">Fechar</button>
+      </div>
+      <div class="notes-tabs" role="tablist">
+        <button class="notes-tab active" id="tabNotes" role="tab" aria-selected="true">Notas</button>
+        <button class="notes-tab" id="tabCasebook" role="tab" aria-selected="false">Caderno de Pistas</button>
+      </div>
+      <div class="casebook-body" id="casebookBody"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. CONSTANTS, PALETTES & PIXEL FONT
+      // =========================================================================
+      const LCD_W = 160;
+      const LCD_H = 160;
+      const TILE_SIZE = 16;
+      const VIEW_TILES = 10;
+      const SAVE_KEY = 'kyles_quest_arkham_v32_save';
+
+      const PALETTES = {
+        normal:    { bg: '#95a389', ink: '#182016', mid: '#7b8970' },
+        backlight: { bg: '#0f2b24', ink: '#54f5c6', mid: '#1e5245' }
+      };
+
+      const canvas = document.getElementById('lcd');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      ctx.imageSmoothingEnabled = false;
+
+      let backlightOn = false;
+      let soundOn = true;
+
+      function getPal() {
+        return backlightOn ? PALETTES.backlight : PALETTES.normal;
+      }
+
+      // =========================================================================
+      // 2. WEB AUDIO API — PALMOS PIEZO BUZZER SYNTH
+      // =========================================================================
+      let audioCtx = null;
+      function ensureAudio() {
+        if (!soundOn) return null;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playTone(freq, dur, type = 'square', vol = 0.04, delay = 0) {
+        try {
+          const ac = ensureAudio();
+          if (!ac) return;
+          const t0 = ac.currentTime + delay;
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, t0);
+          gain.gain.setValueAtTime(vol, t0);
+          gain.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(t0);
+          osc.stop(t0 + dur + 0.01);
+        } catch (e) { /* ignore audio errors */ }
+      }
+
+      const SFX = {
+        tick()    { playTone(280, 0.025, 'square', 0.018); },
+        click()   { playTone(880, 0.035, 'square', 0.03); },
+        unlock()  { playTone(520, 0.06, 'square', 0.035, 0); playTone(780, 0.09, 'square', 0.035, 0.06); },
+        hit()     { playTone(180, 0.07, 'sawtooth', 0.045, 0); playTone(110, 0.09, 'square', 0.04, 0.04); },
+        miss()    { playTone(320, 0.05, 'triangle', 0.025, 0); playTone(220, 0.06, 'triangle', 0.02, 0.05); },
+        spell()   { playTone(660, 0.07, 'sine', 0.04, 0); playTone(880, 0.07, 'sine', 0.04, 0.07); playTone(1100, 0.12, 'sine', 0.04, 0.14); },
+        levelup() { playTone(440, 0.08, 'square', 0.04, 0); playTone(554, 0.08, 'square', 0.04, 0.09); playTone(659, 0.08, 'square', 0.04, 0.18); playTone(880, 0.2, 'square', 0.045, 0.27); },
+        spooky()  { playTone(165, 0.16, 'sawtooth', 0.035, 0); playTone(155, 0.22, 'sawtooth', 0.035, 0.16); },
+        victory() { [523, 659, 784, 1046].forEach((f, i) => playTone(f, 0.16, 'square', 0.045, i * 0.14)); }
+      };
+
+      // =========================================================================
+      // 3. CRISP 1-BIT MONOCHROME TILE & PORTRAIT RENDERERS
+      // =========================================================================
+      const T = {
+        FOG: 0, GRASS: 1, STREET: 2, SIDEWALK: 3, WATER: 4, BRIDGE: 5,
+        WALL: 6, ROOF: 7, FLOOR: 8, CARPET: 9, DOOR: 10, DOOR_LOCKED: 11,
+        DOOR_BOARDED: 12, WINDOW: 13, WINDOW_BROKEN: 14, APPLE_TREE: 15,
+        PINE_TREE: 16, TOMBSTONE: 17, PEW: 18, ALTAR: 19, BOOKSHELF: 20,
+        BED: 21, TABLE: 22, STAIRS: 23, SIGN: 24, PLAQUE: 25, COUNTER: 26,
+        PIT: 27, GRAVE_FRESH: 28, GRAVE_DUG: 29, DRAFT_WALL: 30, WOOD_WALL: 31
+      };
+
+      const SOLID_TILES = new Set([
+        T.FOG, T.WATER, T.WALL, T.ROOF, T.DOOR_LOCKED, T.DOOR_BOARDED,
+        T.WINDOW, T.APPLE_TREE, T.PINE_TREE, T.TOMBSTONE, T.PEW, T.ALTAR,
+        T.BOOKSHELF, T.BED, T.TABLE, T.SIGN, T.PLAQUE, T.COUNTER,
+        T.GRAVE_FRESH, T.DRAFT_WALL, T.WOOD_WALL
+      ]);
+
+      function px(x, y, w, h, color) {
+        ctx.fillStyle = color;
+        ctx.fillRect(Math.floor(x), Math.floor(y), Math.floor(w), Math.floor(h));
+      }
+
+      function ditherRect(x, y, w, h, color, step = 2, offset = 0) {
+        ctx.fillStyle = color;
+        for (let py = 0; py < h; py++) {
+          for (let px0 = 0; px0 < w; px0++) {
+            if (((px0 + py + offset) % step) === 0) {
+              ctx.fillRect(x + px0, y + py, 1, 1);
+            }
+          }
+        }
+      }
+
+      function drawTile(tileId, sx, sy, animTick) {
+        const pal = getPal();
+        const bg = pal.bg;
+        const ink = pal.ink;
+
+        // Default background
+        px(sx, sy, 16, 16, bg);
+
+        switch (tileId) {
+          case T.FOG:
+            ditherRect(sx, sy, 16, 16, ink, 2, animTick % 2);
+            px(sx + 2, sy + 2, 12, 12, ink);
+            ditherRect(sx + 2, sy + 2, 12, 12, bg, 3, (animTick + 1) % 3);
+            break;
+
+          case T.GRASS:
+            px(sx + 3, sy + 4, 1, 2, ink);
+            px(sx + 4, sy + 5, 1, 1, ink);
+            px(sx + 11, sy + 11, 1, 2, ink);
+            px(sx + 12, sy + 12, 1, 1, ink);
+            px(sx + 8, sy + 2, 1, 1, ink);
+            break;
+
+          case T.STREET:
+            ditherRect(sx, sy, 16, 16, ink, 4, 0);
+            px(sx + 6, sy + 7, 4, 2, ink);
+            break;
+
+          case T.SIDEWALK:
+            ctx.strokeStyle = ink;
+            ctx.strokeRect(sx + 0.5, sy + 0.5, 15, 15);
+            px(sx + 8, sy, 1, 16, ink);
+            px(sx, sy + 8, 16, 1, ink);
+            break;
+
+          case T.WATER: {
+            const shift = (animTick % 4);
+            px(sx, sy, 16, 16, ink);
+            for (let row = 2; row < 15; row += 4) {
+              for (let col = 0; col < 16; col += 4) {
+                px(sx + ((col + shift) % 16), sy + row, 2, 1, bg);
+              }
+            }
+            break;
+          }
+
+          case T.BRIDGE:
+            px(sx, sy, 16, 2, ink);
+            px(sx, sy + 14, 16, 2, ink);
+            for (let i = 2; i < 16; i += 4) {
+              px(sx + i, sy + 2, 1, 12, ink);
+            }
+            break;
+
+          case T.WALL:
+            px(sx, sy, 16, 16, ink);
+            for (let r = 0; r < 16; r += 4) {
+              px(sx, sy + r, 16, 1, bg);
+              const off = (r % 8 === 0) ? 0 : 4;
+              for (let c = off; c < 16; c += 8) {
+                px(sx + c, sy + r, 1, 4, bg);
+              }
+            }
+            break;
+
+          case T.WOOD_WALL:
+            px(sx, sy, 16, 16, ink);
+            for (let r = 1; r < 16; r += 3) px(sx + 1, sy + r, 14, 1, bg);
+            break;
+
+          case T.DRAFT_WALL:
+            px(sx, sy, 16, 16, ink);
+            for (let r = 1; r < 16; r += 3) px(sx + 1, sy + r, 14, 1, bg);
+            // Loose vertical crack hinting draft
+            px(sx + 7, sy + 2, 2, 12, bg);
+            px(sx + 8, sy + 4, 1, 8, ink);
+            break;
+
+          case T.ROOF:
+            ditherRect(sx, sy, 16, 16, ink, 2, 0);
+            for (let r = 0; r < 16; r += 4) px(sx, sy + r, 16, 1, ink);
+            break;
+
+          case T.FLOOR:
+            for (let r = 4; r < 16; r += 4) px(sx, sy + r, 16, 1, pal.mid);
+            px(sx + 5, sy + 1, 1, 3, pal.mid);
+            px(sx + 11, sy + 9, 1, 3, pal.mid);
+            break;
+
+          case T.CARPET:
+            ditherRect(sx + 1, sy + 1, 14, 14, ink, 3, 1);
+            break;
+
+          case T.DOOR:
+            px(sx + 2, sy + 1, 12, 15, ink);
+            px(sx + 4, sy + 3, 8, 12, bg);
+            px(sx + 10, sy + 9, 2, 2, ink);
+            break;
+
+          case T.DOOR_LOCKED:
+            px(sx + 2, sy + 1, 12, 15, ink);
+            px(sx + 4, sy + 3, 8, 11, bg);
+            px(sx + 7, sy + 7, 2, 4, ink);
+            px(sx + 6, sy + 6, 4, 2, ink);
+            break;
+
+          case T.DOOR_BOARDED:
+            px(sx + 2, sy + 1, 12, 15, ink);
+            px(sx + 4, sy + 3, 8, 11, bg);
+            px(sx + 1, sy + 4, 14, 2, ink);
+            px(sx + 1, sy + 10, 14, 2, ink);
+            break;
+
+          case T.WINDOW:
+            px(sx, sy, 16, 16, ink);
+            px(sx + 2, sy + 2, 12, 12, bg);
+            px(sx + 7, sy + 2, 2, 12, ink);
+            px(sx + 2, sy + 7, 12, 2, ink);
+            break;
+
+          case T.WINDOW_BROKEN:
+            px(sx, sy, 16, 16, ink);
+            px(sx + 2, sy + 2, 12, 12, bg);
+            px(sx + 3, sy + 3, 2, 2, ink);
+            px(sx + 11, sy + 11, 2, 2, ink);
+            px(sx + 4, sy + 10, 2, 1, ink);
+            break;
+
+          case T.APPLE_TREE:
+            px(sx + 6, sy + 10, 4, 6, ink);
+            px(sx + 3, sy + 2, 10, 9, ink);
+            px(sx + 2, sy + 4, 12, 5, ink);
+            // Apples
+            px(sx + 5, sy + 4, 2, 2, bg);
+            px(sx + 10, sy + 6, 2, 2, bg);
+            px(sx + 6, sy + 8, 2, 2, bg);
+            break;
+
+          case T.PINE_TREE:
+            px(sx + 7, sy + 12, 2, 4, ink);
+            px(sx + 7, sy + 1, 2, 2, ink);
+            px(sx + 5, sy + 3, 6, 3, ink);
+            px(sx + 3, sy + 6, 10, 3, ink);
+            px(sx + 2, sy + 9, 12, 3, ink);
+            break;
+
+          case T.TOMBSTONE:
+            px(sx + 4, sy + 3, 8, 11, ink);
+            px(sx + 5, sy + 2, 6, 1, ink);
+            px(sx + 6, sy + 5, 4, 1, bg);
+            px(sx + 7, sy + 4, 2, 5, bg);
+            px(sx + 2, sy + 13, 12, 2, ink);
+            break;
+
+          case T.GRAVE_FRESH:
+            px(sx + 4, sy + 1, 8, 6, ink);
+            px(sx + 6, sy + 3, 4, 1, bg);
+            ditherRect(sx + 3, sy + 8, 10, 7, ink, 2, 0);
+            break;
+
+          case T.GRAVE_DUG:
+            px(sx + 4, sy + 1, 8, 5, ink);
+            px(sx + 3, sy + 7, 10, 8, ink);
+            px(sx + 5, sy + 9, 6, 4, bg);
+            break;
+
+          case T.PEW:
+            px(sx + 1, sy + 3, 14, 4, ink);
+            px(sx + 1, sy + 9, 14, 5, ink);
+            px(sx + 2, sy + 10, 12, 2, bg);
+            break;
+
+          case T.ALTAR:
+            px(sx + 2, sy + 3, 12, 10, ink);
+            px(sx + 4, sy + 5, 8, 6, bg);
+            px(sx + 7, sy + 6, 2, 4, ink);
+            px(sx + 6, sy + 7, 4, 2, ink);
+            break;
+
+          case T.BOOKSHELF:
+            px(sx + 1, sy + 1, 14, 14, ink);
+            px(sx + 2, sy + 3, 12, 4, bg);
+            px(sx + 2, sy + 9, 12, 4, bg);
+            for (let b = 3; b < 13; b += 3) {
+              px(sx + b, sy + 3, 1, 4, ink);
+              px(sx + b + 1, sy + 9, 1, 4, ink);
+            }
+            break;
+
+          case T.BED:
+            px(sx + 2, sy + 1, 12, 14, ink);
+            px(sx + 4, sy + 2, 8, 3, bg);
+            ditherRect(sx + 3, sy + 6, 10, 8, bg, 2, 0);
+            break;
+
+          case T.TABLE:
+            px(sx + 2, sy + 3, 12, 8, ink);
+            px(sx + 3, sy + 4, 10, 6, bg);
+            px(sx + 3, sy + 11, 2, 4, ink);
+            px(sx + 11, sy + 11, 2, 4, ink);
+            break;
+
+          case T.STAIRS:
+            px(sx + 1, sy + 1, 14, 14, ink);
+            for (let s = 2; s < 14; s += 3) {
+              px(sx + 2, sy + s, 12, 1, bg);
+            }
+            break;
+
+          case T.SIGN:
+            px(sx + 7, sy + 8, 2, 7, ink);
+            px(sx + 2, sy + 2, 12, 6, ink);
+            px(sx + 3, sy + 3, 10, 4, bg);
+            px(sx + 4, sy + 4, 8, 1, ink);
+            break;
+
+          case T.PLAQUE:
+            px(sx, sy, 16, 16, ink);
+            px(sx + 2, sy + 4, 12, 8, bg);
+            px(sx + 4, sy + 6, 8, 1, ink);
+            px(sx + 4, sy + 9, 6, 1, ink);
+            break;
+
+          case T.COUNTER:
+            px(sx, sy + 3, 16, 10, ink);
+            px(sx + 1, sy + 5, 14, 4, bg);
+            break;
+
+          case T.PIT:
+            px(sx + 2, sy + 2, 12, 12, ink);
+            px(sx + 4, sy + 4, 8, 8, ink);
+            px(sx + 5, sy + 5, 2, 2, bg);
+            break;
+        }
+      }
+
+      // 2-frame animated Private Investigator sprite
+      function drawHero(sx, sy, dir, stepFrame) {
+        const pal = getPal();
+        const ink = pal.ink;
+        const bg = pal.bg;
+        // Fedora hat
+        px(sx + 3, sy + 2, 10, 2, ink);
+        px(sx + 5, sy + 1, 6, 2, ink);
+        // Face
+        px(sx + 5, sy + 4, 6, 4, bg);
+        px(sx + 4, sy + 4, 1, 4, ink);
+        px(sx + 11, sy + 4, 1, 4, ink);
+        if (dir !== 'N') {
+          px(sx + 6, sy + 5, 1, 1, ink);
+          px(sx + 9, sy + 5, 1, 1, ink);
+        }
+        // Trenchcoat body
+        px(sx + 4, sy + 8, 8, 5, ink);
+        px(sx + 7, sy + 9, 2, 3, bg);
+        // Legs animated
+        if (stepFrame % 2 === 0) {
+          px(sx + 5, sy + 13, 2, 3, ink);
+          px(sx + 9, sy + 13, 2, 2, ink);
+        } else {
+          px(sx + 5, sy + 13, 2, 2, ink);
+          px(sx + 9, sy + 13, 2, 3, ink);
+        }
+      }
+
+      // NPC / Object sprite on map
+      function drawNpcSprite(sx, sy, kind) {
+        const pal = getPal();
+        const ink = pal.ink;
+        const bg = pal.bg;
+        if (kind === 'item') {
+          px(sx + 4, sy + 4, 8, 8, ink);
+          px(sx + 6, sy + 6, 4, 4, bg);
+          return;
+        }
+        if (kind === 'monster') {
+          px(sx + 3, sy + 2, 10, 10, ink);
+          px(sx + 5, sy + 5, 2, 2, bg);
+          px(sx + 9, sy + 5, 2, 2, bg);
+          px(sx + 5, sy + 9, 6, 1, bg);
+          px(sx + 4, sy + 12, 2, 3, ink);
+          px(sx + 10, sy + 12, 2, 3, ink);
+          return;
+        }
+        // Human NPC
+        px(sx + 5, sy + 1, 6, 3, ink);
+        px(sx + 5, sy + 4, 6, 4, bg);
+        px(sx + 4, sy + 4, 1, 4, ink);
+        px(sx + 11, sy + 4, 1, 4, ink);
+        px(sx + 6, sy + 5, 1, 1, ink);
+        px(sx + 9, sy + 5, 1, 1, ink);
+        px(sx + 4, sy + 8, 8, 5, ink);
+        px(sx + 5, sy + 13, 2, 3, ink);
+        px(sx + 9, sy + 13, 2, 3, ink);
+      }
+
+      // 32x32 1-bit Dialogue Portraits
+      function drawPortrait32(id, x, y) {
+        const pal = getPal();
+        const ink = pal.ink;
+        const bg = pal.bg;
+        px(x, y, 32, 32, bg);
+        ctx.strokeStyle = ink;
+        ctx.strokeRect(x + 0.5, y + 0.5, 31, 31);
+
+        if (id === 'sign' || id === 'plaque') {
+          px(x + 4, y + 6, 24, 14, ink);
+          px(x + 6, y + 8, 20, 10, bg);
+          px(x + 8, y + 10, 16, 2, ink);
+          px(x + 8, y + 14, 12, 2, ink);
+          if (id === 'sign') px(x + 14, y + 20, 4, 10, ink);
+          return;
+        }
+        if (id === 'newspaper' || id === 'diary' || id === 'necronomicon') {
+          px(x + 5, y + 4, 22, 24, ink);
+          px(x + 7, y + 6, 18, 20, bg);
+          px(x + 9, y + 8, 14, 3, ink);
+          for (let r = 13; r < 24; r += 3) px(x + 9, y + r, 14, 1, ink);
+          if (id === 'necronomicon') {
+            px(x + 13, y + 14, 6, 6, ink);
+            px(x + 15, y + 16, 2, 2, bg);
+          }
+          return;
+        }
+        if (id === 'dark_young') {
+          drawMonster48('dark_young', x + 2, y + 2, 28);
+          return;
+        }
+        // Stylized 1-bit character bust
+        // Shoulders
+        px(x + 5, y + 22, 22, 9, ink);
+        // Neck & Head
+        px(x + 13, y + 18, 6, 5, bg);
+        px(x + 9, y + 7, 14, 13, ink);
+        px(x + 11, y + 9, 10, 10, bg);
+        // Eyes
+        px(x + 13, y + 12, 2, 2, ink);
+        px(x + 17, y + 12, 2, 2, ink);
+        // Mouth
+        px(x + 14, y + 16, 4, 1, ink);
+
+        // Distinctive traits per character
+        if (id === 'cabbie' || id === 'officer') {
+          px(x + 7, y + 5, 18, 3, ink); // Cap brim
+          px(x + 10, y + 3, 12, 3, ink);
+          if (id === 'officer') px(x + 15, y + 4, 2, 2, bg); // Badge
+        } else if (id === 'uncle' || id === 'martin') {
+          px(x + 12, y + 15, 8, 2, ink); // Mustache/glasses
+          if (id === 'martin') {
+            px(x + 12, y + 11, 3, 3, ink);
+            px(x + 17, y + 11, 3, 3, ink);
+            px(x + 15, y + 12, 2, 1, ink);
+          }
+        } else if (id === 'priest') {
+          px(x + 14, y + 22, 4, 3, bg); // Collar
+        } else if (id === 'hag' || id === 'arlo') {
+          ditherRect(x + 7, y + 5, 18, 6, ink, 2, 0); // Wild hair
+        } else if (id === 'nurse' || id === 'librarian') {
+          px(x + 11, y + 4, 10, 3, ink);
+          px(x + 15, y + 5, 2, 1, bg);
+        }
+      }
+
+      // 48x48 1-bit Battle Monster Portraits
+      function drawMonster48(id, x, y, size = 48) {
+        const pal = getPal();
+        const ink = pal.ink;
+        const bg = pal.bg;
+        const s = size / 48;
+        const r = (rx, ry, rw, rh, c = ink) => px(x + rx * s, y + ry * s, Math.max(1, rw * s), Math.max(1, rh * s), c);
+
+        px(x, y, size, size, bg);
+        ctx.strokeStyle = ink;
+        ctx.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1);
+
+        if (id === 'knife') {
+          r(22, 6, 4, 22);
+          r(20, 10, 8, 16);
+          r(16, 26, 16, 4);
+          r(22, 30, 4, 12);
+          r(23, 12, 2, 12, bg);
+          return;
+        }
+        if (id === 'rat') {
+          r(10, 22, 26, 14);
+          r(6, 26, 8, 8);
+          r(14, 16, 6, 6);
+          r(22, 16, 6, 6);
+          r(11, 25, 3, 3, bg);
+          r(34, 28, 10, 3);
+          r(40, 22, 4, 6);
+          return;
+        }
+        if (id === 'dark_young') {
+          // Massive tentacled eldritch horror
+          r(12, 8, 24, 22);
+          r(8, 14, 32, 14);
+          r(16, 14, 4, 4, bg);
+          r(28, 14, 4, 4, bg);
+          r(22, 18, 4, 4, bg);
+          // Writhing tentacles & hooves
+          r(8, 30, 5, 14);
+          r(16, 30, 5, 14);
+          r(26, 30, 5, 14);
+          r(34, 30, 5, 14);
+          r(4, 10, 6, 4);
+          r(38, 10, 6, 4);
+          return;
+        }
+        if (id === 'cultist' || id === 'ghoul_priest') {
+          // Hooded robe
+          r(16, 6, 16, 14);
+          r(12, 20, 24, 24);
+          r(19, 11, 10, 8, bg);
+          r(21, 13, 2, 2, ink);
+          r(25, 13, 2, 2, ink);
+          // Axe or claws
+          r(36, 14, 4, 22);
+          r(34, 12, 8, 6);
+          return;
+        }
+        // Ghoul / Large Ghoul / Walter Corbitt
+        r(14, 6, 20, 16);
+        r(18, 11, 4, 4, bg);
+        r(26, 11, 4, 4, bg);
+        r(18, 17, 12, 3, bg);
+        r(12, 22, 24, 18);
+        r(6, 22, 6, 14);
+        r(36, 22, 6, 14);
+        r(14, 40, 6, 6);
+        r(28, 40, 6, 6);
+      }
+
+      // =========================================================================
+      // 4. GAME DATA — ITEMS, SPELLS, MONSTERS, SHOPS (from Arkham.pdb)
+      // =========================================================================
+      const ITEMS = {
+        badge:        { id: 'badge', name: 'P.I. Badge', type: 'key', cost: 0 },
+        cane:         { id: 'cane', name: 'Cane', type: 'weapon', dice: [1, 5], hits: 25, cost: 15 },
+        billyclub:    { id: 'billyclub', name: 'Billyclub', type: 'weapon', dice: [1, 7], hits: 30, cost: 30 },
+        swordcane:    { id: 'swordcane', name: 'Swordcane', type: 'weapon', dice: [2, 5], hits: 35, cost: 65 },
+        revolver22:   { id: 'revolver22', name: '.22 Revolver', type: 'weapon', dice: [2, 6], hits: 24, cost: 55 },
+        special38:    { id: 'special38', name: '.38 Special', type: 'weapon', dice: [2, 8], hits: 24, cost: 90 },
+        auto45:       { id: 'auto45', name: '.45 Automatic', type: 'weapon', dice: [3, 6], hits: 24, cost: 130 },
+        shotgun12:    { id: 'shotgun12', name: '12 Gauge', type: 'weapon', dice: [3, 8], hits: 18, cost: 180 },
+        tommygun:     { id: 'tommygun', name: 'Tommygun', type: 'weapon', dice: [4, 8], hits: 40, cost: 0 },
+        rusty_knife:  { id: 'rusty_knife', name: 'Rusty Knife', type: 'weapon', dice: [2, 4], hits: 20, cost: 0 },
+        trenchcoat:   { id: 'trenchcoat', name: 'Trenchcoat', type: 'armor', eff: 4, hits: 35, cost: 40 },
+        bandages:     { id: 'bandages', name: 'Bandages', type: 'heal', heal: 12, cost: 10 },
+        coffee:       { id: 'coffee', name: 'Coffee', type: 'heal', heal: 6, cost: 5 },
+        donut:        { id: 'donut', name: 'Donut', type: 'heal', heal: 8, cost: 6 },
+        ale:          { id: 'ale', name: 'Dark Ale', type: 'heal', heal: 10, cost: 8 },
+        whiskey:      { id: 'whiskey', name: 'Whiskey', type: 'heal', heal: 14, cost: 12 },
+        ginseng:      { id: 'ginseng', name: 'Ginseng', type: 'heal', heal: 20, cost: 22 },
+        elixir:       { id: 'elixir', name: 'Health Elixir', type: 'heal', heal: 38, cost: 40 },
+        crowbar:      { id: 'crowbar', name: 'Crowbar', type: 'key', cost: 0 },
+        shovel:       { id: 'shovel', name: 'Shovel', type: 'key', cost: 0 },
+        diary1:       { id: 'diary1', name: "Corbitt's Diary", type: 'key', cost: 0 },
+        diary2:       { id: 'diary2', name: '2nd Diary', type: 'key', cost: 0 },
+        necronomicon: { id: 'necronomicon', name: 'Necronomicon', type: 'key', cost: 0 },
+        heart:        { id: 'heart', name: 'Heart of Angel', type: 'key', cost: 0 },
+        head:         { id: 'head', name: 'Head of Devil', type: 'key', cost: 0 },
+        scroll:       { id: 'scroll', name: 'Ancient Scroll', type: 'scroll', spell: 'disperse', cost: 0 }
+      };
+
+      const SPELLS = {
+        disperse: { id: 'disperse', name: 'Disperse Unholy', sp: 4, kind: 'dmg', dice: [3, 6], desc: 'Holy dmg 3d6' },
+        heal:     { id: 'heal', name: 'Heal', sp: 3, kind: 'heal', dice: [2, 8], desc: 'Heals 2d8 HP' },
+        mist:     { id: 'mist', name: 'Wheel of Mist', sp: 5, kind: 'dmg', dice: [4, 6], desc: 'Arcane 4d6' },
+        ward:     { id: 'ward', name: 'Flesh Ward', sp: 4, kind: 'buff', moves: 5, desc: 'Blocks blows' }
+      };
+
+      const MONSTERS = {
+        magic_knife: {
+          id: 'knife', name: 'Magic Knife', hp: 18, str: 4, agl: 8,
+          atk: 'sharp blade', def: 'swift motion', dice: [1, 5], xp: 25, gold: 15
+        },
+        large_rat: {
+          id: 'rat', name: 'Large Rat', hp: 22, str: 5, agl: 6,
+          atk: 'infectious Bite', def: 'rancid Fur', dice: [1, 6], xp: 30, gold: 18
+        },
+        walter_corbitt: {
+          id: 'corbitt', name: 'Walter Corbitt', hp: 46, str: 8, agl: 7,
+          atk: 'gnarled hands', def: 'dried flesh', dice: [2, 6], xp: 75, gold: 50
+        },
+        ghoul: {
+          id: 'ghoul', name: 'Ghoul', hp: 28, str: 6, agl: 6,
+          atk: 'rancid claws', def: 'putrid flesh', dice: [2, 4], xp: 35, gold: 25
+        },
+        cultist: {
+          id: 'cultist', name: 'Cultist', hp: 36, str: 8, agl: 7,
+          atk: 'sacrificial axe', def: 'black robe', dice: [2, 6], xp: 50, gold: 35
+        },
+        ghoul_priest: {
+          id: 'ghoul_priest', name: 'Ghoul Priest', hp: 52, str: 10, agl: 8,
+          atk: 'mauling claws', def: 'black robe', dice: [2, 7], xp: 85, gold: 60
+        },
+        dark_young: {
+          id: 'dark_young', name: 'Dark Young', hp: 90, str: 13, agl: 8,
+          atk: 'slimy tentacle', def: 'loathsome flesh', dice: [3, 7], xp: 200, gold: 150
+        }
+      };
+
+      const SHOPS = {
+        provisions: { name: "Palmer's Provisions", items: ['cane', 'billyclub', 'trenchcoat', 'bandages'] },
+        firearms:   { name: 'Beckett Firearms', items: ['revolver22', 'special38', 'auto45', 'shotgun12'] },
+        herbs:      { name: 'Arkham Herbs', items: ['bandages', 'ginseng', 'elixir'] },
+        foods:      { name: 'Winslow Foods', items: ['coffee', 'donut', 'bandages'] },
+        tap:        { name: 'Tap & Barrel', items: ['ale', 'whiskey', 'coffee'] }
+      };
+
+      // =========================================================================
+      // 5. WORLD & MAP DEFINITIONS (Arkham 1926 + Interiors + Woods)
+      // =========================================================================
+      // Helper to parse ASCII maps cleanly
+      const CHAR_MAP = {
+        'F': T.FOG, '.': T.GRASS, '=': T.STREET, ',': T.SIDEWALK, '~': T.WATER,
+        'B': T.BRIDGE, '#': T.WALL, 'R': T.ROOF, '_': T.FLOOR, 'c': T.CARPET,
+        'D': T.DOOR, 'L': T.DOOR_LOCKED, 'X': T.DOOR_BOARDED, 'W': T.WINDOW,
+        'w': T.WINDOW_BROKEN, 'A': T.APPLE_TREE, 'T': T.PINE_TREE, '+': T.TOMBSTONE,
+        'p': T.PEW, 'a': T.ALTAR, 'b': T.BOOKSHELF, 'H': T.BED, 't': T.TABLE,
+        'S': T.STAIRS, 's': T.SIGN, 'q': T.PLAQUE, 'C': T.COUNTER, 'O': T.PIT,
+        'G': T.GRAVE_FRESH, 'g': T.GRAVE_DUG, 'd': T.DRAFT_WALL, 'M': T.WOOD_WALL
+      };
+
+      function buildMap(rows) {
+        return rows.map(r => r.split('').map(ch => CHAR_MAP[ch] ?? T.GRASS));
+      }
+
+      // Overworld: 32 x 26 tiles (ringed by Black Fog)
+      // Streets:
+      //  Horizontal: Pickman St (y=4), College St (y=9), Lich St (y=13), Church St (y=17), Water St (y=21)
+      //  Vertical: Boundary St (x=3), West St (x=9), Garrison St (x=15), Parsonage St (x=21), Peabody Ave (x=27)
+      //  Miskatonic River along y=23, Bridge at x=15
+      const OVERWORLD_ROWS = [
+        'FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF',
+        'F.qRRRR...RRRR...RRRR..RRRR....F',
+        'F..#..#..#...#...#..#..#..#....F',
+        'F..#D##..##D##...#D##..##D#....F',
+        'F..s=====s=====s=====s=====s...F',
+        'F..=.....=.....=.....=.....=...F',
+        'F..=qRRR.=RRRR.=RRRR.=RRRR.=...F',
+        'F..=#..#.=#..#.=#..#.=#..#.=...F',
+        'F..=##D#.=##D#.=#D##.=##D#.=...F',
+        'F..s=====s=====s=====s=====s...F',
+        'F..=.....=.....=..AA.=.....=...F',
+        'F..=RRRR.=RRRR.=#RR#.=RRRR.=...F',
+        'F..=WD##.=##D#.=#D##.=##D#.=...F',
+        'F..s=====s=====s=====s=====s...F',
+        'F..=.....=.....=.....=.....=...F',
+        'F..=RRRR.=RRRR.=RRRR.=RRRR.=...F',
+        'F..=#X##.=#D##.=#D##.=#D##.=...F',
+        'F..s=====s=====s=====s=====s...F',
+        'F..=.....=.....=.....=.....=...F',
+        'F..=RRRR.=RRRR.=RRRR.=RRRR.=...F',
+        'F..=#D##.=#D##.=#D##.=#D##.=...F',
+        'F..s=====s=====s=====s=====s...F',
+        'F..,,,,,,,,,,,,=,,,,,,,,,,,,,,,F',
+        'F~~~~~~~~~~~~~~B~~~~~~~~~~~~~~~F',
+        'F..............=...............F',
+        'FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF'
+      ];
+
+      function buildOverworldEvents() {
+        const nsStreets = [
+          { x: 3, name: 'Boundary St.' },
+          { x: 9, name: 'West St.' },
+          { x: 15, name: 'Garrison St.' },
+          { x: 21, name: 'Parsonage St.' },
+          { x: 27, name: 'Peabody Ave.' }
+        ];
+        const ewStreets = [
+          { y: 4, name: 'Pickman St.' },
+          { y: 9, name: 'College St.' },
+          { y: 13, name: 'Lich St.' },
+          { y: 17, name: 'Church St.' },
+          { y: 21, name: 'Water St.' }
+        ];
+        const hints = {
+          '3,4': 'N=Arkham Hospital',
+          '9,4': 'N=Prof. Martin\'s House',
+          '21,4': 'N=Uncle Phillip\'s & Cemetery',
+          '3,13': 'E=Miskatonic Library',
+          '21,13': 'NW=Aunt Margaret\'s House',
+          '3,17': 'E=Church of Secrets',
+          '15,17': 'W=Arkham Pub  E=Police Stn.',
+          '15,21': 'W=Train Station  E=Tap & Barrel'
+        };
+        const list = [];
+        for (const ns of nsStreets) {
+          for (const ew of ewStreets) {
+            const lines = [
+              'The street sign reads:',
+              `N&S=${ns.name}  E&W=${ew.name}`
+            ];
+            const extra = hints[`${ns.x},${ew.y}`];
+            if (extra) lines.push(extra);
+            list.push({ x: ns.x, y: ew.y, portrait: 'sign', text: lines });
+          }
+        }
+        list.push(
+          { x: 2, y: 1, portrait: 'plaque', text: ['The plaque reads:', 'Arkham Hospital'] },
+          { x: 4, y: 6, portrait: 'plaque', text: ['The plaque reads:', 'Arkham Advertiser', '"Keeping Arkham informed!"'] }
+        );
+        return list;
+      }
+
+      // Small interior maps (10x10)
+      const MAPS = {
+        overworld: {
+          name: 'Arkham',
+          tiles: buildMap(OVERWORLD_ROWS),
+          warps: [
+            // Pickman St (y=3): Hospital (x=4), Martin's House (x=11), Uncle Phillip's House (x=18), Cemetery Gate (x=25)
+            { x: 4, y: 3, to: 'hospital', tx: 4, ty: 8 },
+            { x: 11, y: 3, to: 'martin_house', tx: 4, ty: 8, reqFlag: 'f_corbitt_dead', lockedMsg: 'You knock and knock on Professor Martin\'s door, but there is no answer.' },
+            { x: 18, y: 3, to: 'uncle_house', tx: 4, ty: 8 },
+            { x: 25, y: 3, to: 'cemetery', tx: 4, ty: 7 },
+            // College St (y=8): Arkham Advertiser (x=6), Beckett Firearms (x=12), Arkham Herbs (x=17), Mystical Magicks (x=24)
+            { x: 6, y: 8, to: 'advertiser', tx: 4, ty: 8 },
+            { x: 12, y: 8, to: 'firearms', tx: 4, ty: 8 },
+            { x: 17, y: 8, to: 'herbs', tx: 4, ty: 8 },
+            { x: 24, y: 8, to: 'magicks', tx: 4, ty: 8 },
+            // Lich St (y=12): Miskatonic Library (x=5 front, x=4 window), Winslow Foods (x=12), Aunt Margaret's House (x=17), Arkham Asylum (x=24)
+            { x: 5, y: 12, to: 'library', tx: 4, ty: 8, custom: 'library_door' },
+            { x: 4, y: 12, to: 'library', tx: 2, ty: 7, custom: 'library_window' },
+            { x: 12, y: 12, to: 'foods', tx: 4, ty: 8 },
+            { x: 17, y: 12, to: 'aunt_house', tx: 4, ty: 8, reqFlag: 'f_uncle_intro', lockedMsg: 'The front door of Aunt Margaret\'s house is locked.' },
+            { x: 24, y: 12, to: 'asylum', tx: 4, ty: 8 },
+            // Church St (y=16): Church of Secrets (x=5 boarded), Arkham Pub (x=11), Police Station (x=17), Church of Our Lady of Grace (x=23)
+            { x: 5, y: 16, to: 'church_secrets', tx: 4, ty: 8, custom: 'secrets_door' },
+            { x: 11, y: 16, to: 'pub', tx: 4, ty: 8 },
+            { x: 17, y: 16, to: 'police', tx: 4, ty: 8 },
+            { x: 23, y: 16, to: 'church_grace', tx: 4, ty: 8 },
+            // Water St (y=20): Palmer's Provisions (x=5), Arkham Train Station (x=11), Tap & Barrel (x=17), Church of the SubGenius (x=23)
+            { x: 5, y: 20, to: 'provisions', tx: 4, ty: 8 },
+            { x: 11, y: 20, to: 'station', tx: 4, ty: 8 },
+            { x: 17, y: 20, to: 'tap_barrel', tx: 4, ty: 8 },
+            { x: 23, y: 20, to: 'subgenius', tx: 4, ty: 8 }
+          ],
+          events: buildOverworldEvents()
+        },
+
+        station: {
+          name: 'Arkham Station',
+          tiles: buildMap([
+            '##########',
+            '#CCCCCCCC#',
+            '#________#',
+            '#________#',
+            '#__t__t__#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#____D___#',
+            '##########'
+          ]),
+          warps: [{ x: 5, y: 8, to: 'overworld', tx: 11, ty: 21 }],
+          npcs: [
+            { x: 2, y: 6, kind: 'npc', id: 'newsboy' },
+            { x: 7, y: 6, kind: 'npc', id: 'cabbie' },
+            { x: 4, y: 2, kind: 'npc', id: 'station_clerk' }
+          ]
+        },
+
+        uncle_house: {
+          name: "Uncle Phillip's",
+          tiles: buildMap([
+            '##########',
+            '#H__bb__t#',
+            '#________#',
+            '#__cccc__#',
+            '#__cccc__#',
+            '#________#',
+            '#__t_____#',
+            '#________#',
+            '#____D___#',
+            '##########'
+          ]),
+          warps: [{ x: 5, y: 8, to: 'overworld', tx: 18, ty: 4 }],
+          npcs: [
+            { x: 5, y: 4, kind: 'npc', id: 'uncle' },
+            { x: 1, y: 1, kind: 'bed', id: 'guest_bed' },
+            { x: 8, y: 1, kind: 'desk', id: 'uncle_desk' }
+          ]
+        },
+
+        aunt_house: {
+          name: "Aunt Margaret's",
+          tiles: buildMap([
+            '##########',
+            '#S__bb__t#',
+            '#________#',
+            '#__cccc__#',
+            '#__cccc__#',
+            '#________#',
+            '#____t___#',
+            '#________#',
+            '#____D___#',
+            '##########'
+          ]),
+          warps: [
+            { x: 5, y: 8, to: 'overworld', tx: 17, ty: 13 },
+            { x: 1, y: 1, to: 'aunt_basement', tx: 1, ty: 2 }
+          ],
+          npcs: [
+            { x: 5, y: 4, kind: 'item', id: 'aunt_diary_spot' }
+          ]
+        },
+
+        aunt_basement: {
+          name: 'Basement',
+          tiles: buildMap([
+            '##########',
+            '#S___M___#',
+            '#____M___#',
+            '#____M___#',
+            '#____d___#',
+            '#____M___#',
+            '#____M___#',
+            '#____M___#',
+            '#____M___#',
+            '##########'
+          ]),
+          warps: [{ x: 1, y: 1, to: 'aunt_house', tx: 2, ty: 1 }],
+          npcs: [
+            { x: 5, y: 4, kind: 'draft', id: 'basement_draft' },
+            { x: 7, y: 4, kind: 'monster', id: 'basement_rat' },
+            { x: 8, y: 7, kind: 'monster', id: 'corbitt_boss' }
+          ]
+        },
+
+        library: {
+          name: 'Miskatonic Lib.',
+          tiles: buildMap([
+            '##########',
+            '#b_b__b_b#',
+            '#________#',
+            '#b_b__b_b#',
+            '#________#',
+            '#____t___#',
+            '#________#',
+            '#_W______#',
+            '#____D___#',
+            '##########'
+          ]),
+          warps: [
+            { x: 5, y: 8, to: 'overworld', tx: 5, ty: 13 },
+            { x: 2, y: 7, to: 'overworld', tx: 4, ty: 13, custom: 'library_window_exit' }
+          ],
+          npcs: [
+            { x: 7, y: 7, kind: 'npc', id: 'librarian' },
+            { x: 5, y: 2, kind: 'npc', id: 'martin_lib' },
+            { x: 8, y: 1, kind: 'item', id: 'necronomicon_spot' }
+          ]
+        },
+
+        hospital: {
+          name: 'Arkham Hospital',
+          tiles: buildMap([
+            '##########',
+            '#H__#___H#',
+            '#________#',
+            '####L#####',
+            '#________#',
+            '#__CCC___#',
+            '#________#',
+            '#________#',
+            '#____D___#',
+            '##########'
+          ]),
+          warps: [{ x: 5, y: 8, to: 'overworld', tx: 4, ty: 4 }],
+          npcs: [
+            { x: 4, y: 5, kind: 'npc', id: 'nurse' },
+            { x: 4, y: 3, kind: 'door', id: 'morgue_door' },
+            { x: 7, y: 2, kind: 'npc', id: 'coroner' }
+          ]
+        },
+
+        advertiser: {
+          name: 'Arkham Adv.',
+          tiles: buildMap([
+            '##########',
+            '#bbb__bbb#',
+            '#________#',
+            '#________#',
+            '#__CCC___#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#____D___#',
+            '##########'
+          ]),
+          warps: [{ x: 5, y: 8, to: 'overworld', tx: 6, ty: 9 }],
+          npcs: [
+            { x: 4, y: 4, kind: 'npc', id: 'stanley' },
+            { x: 1, y: 1, kind: 'book', id: 'archive_shelf' },
+            { x: 2, y: 1, kind: 'book', id: 'archive_shelf' },
+            { x: 3, y: 1, kind: 'book', id: 'archive_shelf' }
+          ]
+        },
+
+        church_grace: {
+          name: 'Our Lady Grace',
+          tiles: buildMap([
+            '##########',
+            '#___aa___#',
+            '#________#',
+            '#_pp__pp_#',
+            '#________#',
+            '#_pp__pp_#',
+            '#________#',
+            '#________#',
+            '#____D___#',
+            '##########'
+          ]),
+          warps: [{ x: 5, y: 8, to: 'overworld', tx: 23, ty: 17 }],
+          npcs: [
+            { x: 4, y: 2, kind: 'npc', id: 'priest' }
+          ]
+        },
+
+        church_secrets: {
+          name: 'Church Secrets',
+          tiles: buildMap([
+            '##########',
+            '#___aa___#',
+            '#________#',
+            '#_pp__pp_#',
+            '#________#',
+            '#_pp__pp_#',
+            '#________#',
+            '#b_______#',
+            '#____D___#',
+            '##########'
+          ]),
+          warps: [{ x: 5, y: 8, to: 'overworld', tx: 5, ty: 17 }],
+          npcs: [
+            { x: 4, y: 1, kind: 'item', id: 'pulpit_book' },
+            { x: 1, y: 7, kind: 'book', id: 'church_records' }
+          ]
+        },
+
+        martin_house: {
+          name: "Prof. Martin's",
+          tiles: buildMap([
+            '##########',
+            '#bb__t__H#',
+            '#________#',
+            '#__cccc__#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#____D___#',
+            '##########'
+          ]),
+          warps: [{ x: 5, y: 8, to: 'overworld', tx: 11, ty: 4 }],
+          npcs: [
+            { x: 4, y: 3, kind: 'npc', id: 'martin_home' }
+          ]
+        },
+
+        police: {
+          name: 'Police Station',
+          tiles: buildMap([
+            '##########',
+            '#t______t#',
+            '#________#',
+            '#__CCC___#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#____D___#',
+            '##########'
+          ]),
+          warps: [{ x: 5, y: 8, to: 'overworld', tx: 17, ty: 17 }],
+          npcs: [
+            { x: 4, y: 3, kind: 'npc', id: 'officer' }
+          ]
+        },
+
+        asylum: {
+          name: 'Arkham Asylum',
+          tiles: buildMap([
+            '##########',
+            '#_#__#__##',
+            '#________#',
+            '#_#__#__##',
+            '#________#',
+            '#__CCC___#',
+            '#________#',
+            '#________#',
+            '#____D___#',
+            '##########'
+          ]),
+          warps: [{ x: 5, y: 8, to: 'overworld', tx: 24, ty: 13 }],
+          npcs: [
+            { x: 4, y: 5, kind: 'npc', id: 'asylum_clerk' },
+            { x: 2, y: 2, kind: 'npc', id: 'arlo' }
+          ]
+        },
+
+        cemetery: {
+          name: 'Arkham Cemetery',
+          tiles: buildMap([
+            'TTTTTTTTTT',
+            'T.+..+..+T',
+            'T...G....T',
+            'T.+..+..+T',
+            'T..T.....T',
+            'T.+..+..+T',
+            'T.....G..T',
+            'T........T',
+            'TTTTDTTTTT',
+            'TTTTTTTTTT'
+          ]),
+          warps: [{ x: 4, y: 8, to: 'overworld', tx: 25, ty: 4 }],
+          npcs: [
+            { x: 2, y: 7, kind: 'npc', id: 'mortician' },
+            { x: 4, y: 2, kind: 'grave', id: 'aunt_grave' },
+            { x: 6, y: 6, kind: 'grave', id: 'childe_grave' },
+            { x: 7, y: 4, kind: 'monster', id: 'cemetery_ghoul' }
+          ]
+        },
+
+        pub: {
+          name: 'Arkham Pub',
+          tiles: buildMap([
+            '##########',
+            '#CCCCCCCC#',
+            '#________#',
+            '#_t____t_#',
+            '#________#',
+            '#_t____t_#',
+            '#________#',
+            '#________#',
+            '#____D___#',
+            '##########'
+          ]),
+          warps: [{ x: 5, y: 8, to: 'overworld', tx: 11, ty: 17 }],
+          npcs: [
+            { x: 5, y: 4, kind: 'npc', id: 'martin_pub' }
+          ]
+        },
+
+        woods: {
+          name: 'North Woods',
+          tiles: buildMap([
+            'TTTTTTTTTT',
+            'T...O....T',
+            'T...a....T',
+            'T........T',
+            'TT..TT..TT',
+            'T........T',
+            'T..T..T..T',
+            'T........T',
+            'TTTT..TTTT',
+            'TTTTTTTTTT'
+          ]),
+          warps: [
+            { x: 4, y: 8, to: 'overworld', tx: 11, ty: 17 },
+            { x: 5, y: 8, to: 'overworld', tx: 11, ty: 17 }
+          ],
+          npcs: [
+            { x: 4, y: 7, kind: 'monster', id: 'woods_cultist' },
+            { x: 4, y: 5, kind: 'monster', id: 'woods_ghoul_priest' },
+            { x: 4, y: 3, kind: 'monster', id: 'woods_dark_young' },
+            { x: 4, y: 1, kind: 'pit', id: 'cult_hole' }
+          ]
+        },
+
+        provisions: {
+          name: "Palmer's Prov.",
+          tiles: buildMap([
+            '##########',
+            '#CCCCCCCC#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#____D___#',
+            '##########'
+          ]),
+          warps: [{ x: 5, y: 8, to: 'overworld', tx: 5, ty: 21 }],
+          npcs: [{ x: 4, y: 2, kind: 'npc', id: 'palmer_clerk' }]
+        },
+
+        firearms: {
+          name: 'Beckett Arms',
+          tiles: buildMap([
+            '##########',
+            '#CCCCCCCC#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#____D___#',
+            '##########'
+          ]),
+          warps: [{ x: 5, y: 8, to: 'overworld', tx: 12, ty: 9 }],
+          npcs: [{ x: 4, y: 2, kind: 'shop', shopId: 'firearms' }]
+        },
+
+        herbs: {
+          name: 'Arkham Herbs',
+          tiles: buildMap([
+            '##########',
+            '#CCCCCCCC#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#____D___#',
+            '##########'
+          ]),
+          warps: [{ x: 5, y: 8, to: 'overworld', tx: 17, ty: 9 }],
+          npcs: [{ x: 4, y: 2, kind: 'shop', shopId: 'herbs' }]
+        },
+
+        magicks: {
+          name: 'Mystical Mag.',
+          tiles: buildMap([
+            '##########',
+            '#bb____bb#',
+            '#________#',
+            '#__t__t__#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#____D___#',
+            '##########'
+          ]),
+          warps: [{ x: 5, y: 8, to: 'overworld', tx: 24, ty: 9 }],
+          npcs: [
+            { x: 3, y: 2, kind: 'npc', id: 'guild_master' },
+            { x: 6, y: 2, kind: 'npc', id: 'old_hag' }
+          ]
+        },
+
+        foods: {
+          name: 'Winslow Foods',
+          tiles: buildMap([
+            '##########',
+            '#CCCCCCCC#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#____D___#',
+            '##########'
+          ]),
+          warps: [{ x: 5, y: 8, to: 'overworld', tx: 12, ty: 13 }],
+          npcs: [{ x: 4, y: 2, kind: 'shop', shopId: 'foods' }]
+        },
+
+        tap_barrel: {
+          name: 'Tap & Barrel',
+          tiles: buildMap([
+            '##########',
+            '#CCCCCCCC#',
+            '#________#',
+            '#_t____t_#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#____D___#',
+            '##########'
+          ]),
+          warps: [{ x: 5, y: 8, to: 'overworld', tx: 17, ty: 21 }],
+          npcs: [
+            { x: 4, y: 2, kind: 'shop', shopId: 'tap' },
+            { x: 7, y: 4, kind: 'npc', id: 'hawkins' }
+          ]
+        },
+
+        subgenius: {
+          name: 'SubGenius',
+          tiles: buildMap([
+            '##########',
+            '#___aa___#',
+            '#________#',
+            '#_pp__pp_#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#________#',
+            '#____D___#',
+            '##########'
+          ]),
+          warps: [{ x: 5, y: 8, to: 'overworld', tx: 23, ty: 21 }],
+          npcs: [
+            { x: 4, y: 2, kind: 'npc', id: 'subgenius_preacher' }
+          ]
+        }
+      };
+
+      // =========================================================================
+      // 6. GAME STATE & HELPERS
+      // =========================================================================
+      let state = null;
+      let screen = 'startup'; // startup | map | dialogue | battle | status | shop | guild | menu | about | victory
+      let animTick = 0;
+      let hitboxes = []; // clickable regions on the 160x160 LCD
+
+      function makeInitialState() {
+        const s = {
+          mapId: 'station',
+          x: 4, y: 5, dir: 'S', step: 0,
+          hp: 28, maxHp: 28,
+          sp: 12, maxSp: 12,
+          str: 6, agl: 6, int: 6,
+          exp: 0, level: 1, tp: 2, money: 60,
+          weaponIdx: 1, // Cane
+          armorIdx: 2,  // Trenchcoat
+          inv: [
+            { id: 'badge', hits: 99 },
+            { id: 'cane', hits: 25 },
+            { id: 'trenchcoat', hits: 35 },
+            { id: 'bandages', hits: 1 }
+          ],
+          spells: ['heal'],
+          flags: {}
+        };
+        return s;
+      }
+
+      function syncMapTilesFromFlags() {
+        const f = state ? state.flags : {};
+        MAPS.aunt_basement.tiles[4][5] = f.f_basement_open ? T.FLOOR : T.DRAFT_WALL;
+        MAPS.hospital.tiles[3][4]      = f.f_morgue_open ? T.DOOR : T.DOOR_LOCKED;
+        MAPS.overworld.tiles[3][11]    = f.f_corbitt_dead ? T.DOOR : T.DOOR_LOCKED;
+        MAPS.overworld.tiles[12][17]   = f.f_uncle_intro ? T.DOOR : T.DOOR_LOCKED;
+        MAPS.overworld.tiles[16][5]    = f.f_secrets_open ? T.DOOR : T.DOOR_BOARDED;
+        MAPS.overworld.tiles[12][4]    = f.f_window_broken ? T.WINDOW_BROKEN : T.WINDOW;
+        MAPS.library.tiles[7][2]       = f.f_window_broken ? T.WINDOW_BROKEN : T.WINDOW;
+        MAPS.cemetery.tiles[2][4]      = f.f_heart ? T.GRAVE_DUG : T.GRAVE_FRESH;
+        MAPS.cemetery.tiles[6][6]      = f.f_head ? T.GRAVE_DUG : T.GRAVE_FRESH;
+      }
+
+      function hasItem(itemId) {
+        return state.inv.some(it => it.id === itemId);
+      }
+
+      function addItem(itemId) {
+        if (state.inv.length >= 10) return false;
+        const tpl = ITEMS[itemId];
+        if (!tpl) return false;
+        state.inv.push({ id: itemId, hits: tpl.hits || 1 });
+        return true;
+      }
+
+      function removeItemById(itemId) {
+        const idx = state.inv.findIndex(it => it.id === itemId);
+        if (idx >= 0) removeItemAt(idx);
+      }
+
+      function grantKeyItem(itemId) {
+        if (hasItem(itemId)) return true;
+        if (addItem(itemId)) return true;
+        // Free obsolete story items first, then an unequipped non-key item, so story progress never softlocks
+        const f = state.flags;
+        const obsolete = [];
+        if (f.f_martin_diary1) obsolete.push('diary1');
+        if (f.f_martin_diary2) obsolete.push('diary2');
+        if (f.f_banish_plan) obsolete.push('necronomicon');
+        for (const oldId of obsolete) {
+          if (hasItem(oldId)) {
+            removeItemById(oldId);
+            return addItem(itemId);
+          }
+        }
+        const dropIdx = state.inv.findIndex((it, idx) =>
+          ITEMS[it.id].type !== 'key' && idx !== state.weaponIdx && idx !== state.armorIdx
+        );
+        if (dropIdx >= 0) {
+          removeItemAt(dropIdx);
+          return addItem(itemId);
+        }
+        return false;
+      }
+
+      function removeItemAt(idx) {
+        state.inv.splice(idx, 1);
+        if (state.weaponIdx === idx) state.weaponIdx = -1;
+        else if (state.weaponIdx > idx) state.weaponIdx--;
+        if (state.armorIdx === idx) state.armorIdx = -1;
+        else if (state.armorIdx > idx) state.armorIdx--;
+      }
+
+      function dieroll(n, d) {
+        let total = 0;
+        for (let i = 0; i < n; i++) total += 1 + Math.floor(Math.random() * d);
+        return total;
+      }
+
+      function checkLevelUp() {
+        const needed = state.level * 55;
+        if (state.exp >= needed) {
+          state.level++;
+          state.maxHp += 6;
+          state.hp = state.maxHp;
+          state.maxSp += 3;
+          state.sp = state.maxSp;
+          state.tp += 3;
+          SFX.levelup();
+          return true;
+        }
+        return false;
+      }
+
+      function saveGame() {
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+          return true;
+        } catch (e) { return false; }
+      }
+
+      function loadGame() {
+        try {
+          const raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return false;
+          state = JSON.parse(raw);
+          syncMapTilesFromFlags();
+          return true;
+        } catch (e) { return false; }
+      }
+
+      // =========================================================================
+      // 7. DIALOGUE, BATTLE, SHOP & GUILD CONTROLLERS
+      // =========================================================================
+      let dlg = null; // { portrait, pages: [pageLines], idx: 0, onDone: fn }
+      let battle = null;
+      let statusTab = 'status'; // status | inv | spells
+      let statusSel = 0;
+      let shopState = null;
+      let guildState = { mode: 'main', sel: 0, msg: '' };
+
+      function openDialogue(portrait, pages, onDone = null) {
+        const rawList = Array.isArray(pages) ? pages : [pages];
+        dlg = { portrait, pages: paginateDialogue(rawList), idx: 0, onDone };
+        screen = 'dialogue';
+        SFX.click();
+        render();
+      }
+
+      function advanceDialogue() {
+        if (!dlg) return;
+        dlg.idx++;
+        if (dlg.idx < dlg.pages.length) {
+          SFX.click();
+          render();
+          return;
+        }
+        const cb = dlg.onDone;
+        dlg = null;
+        screen = 'map';
+        SFX.click();
+        if (cb) cb();
+        render();
+      }
+
+      function openShop(shopId) {
+        const tpl = SHOPS[shopId];
+        if (!tpl) return;
+        shopState = { name: tpl.name, items: tpl.items.slice(), sel: 0, msg: '' };
+        screen = 'shop';
+        SFX.click();
+        render();
+      }
+
+      function startBattle(monsterKey, onWin = null) {
+        const tpl = MONSTERS[monsterKey];
+        if (!tpl) return;
+        battle = {
+          key: monsterKey,
+          monster: Object.assign({}, tpl, { curHp: tpl.hp }),
+          mode: 'cmd',
+          itemPage: 0,
+          spellPage: 0,
+          log: `A ${tpl.name} lunges at you!`,
+          wardMoves: 0,
+          onWin
+        };
+        screen = 'battle';
+        SFX.spooky();
+        render();
+      }
+
+      function finishBattleWin() {
+        const m = battle.monster;
+        const cb = battle.onWin;
+        state.money += m.gold;
+        state.exp += m.xp;
+        const leveled = checkLevelUp();
+        battle = null;
+        const msgs = [
+          `You defeated ${m.name}! You search the body and find $${m.gold} and gain ${m.xp} experience!`
+        ];
+        if (leveled) msgs.push('You went up a level! (+6 HP, +3 SP, +3 TP)');
+        openDialogue('sign', msgs, cb);
+      }
+
+      function handlePlayerDefeat() {
+        battle = null;
+        state.hp = Math.max(10, Math.floor(state.maxHp / 2));
+        state.sp = state.maxSp;
+        if (state.flags.f_uncle_intro) {
+          state.mapId = 'uncle_house';
+          state.x = 4;
+          state.y = 6;
+        } else {
+          state.mapId = 'station';
+          state.x = 4;
+          state.y = 5;
+        }
+        openDialogue('diary', [
+          'You fall to the ground as darkness surrounds you.',
+          "Luckily, you wake up later in safety, though you don't feel quite the same..."
+        ]);
+      }
+
+      function enemyTurn(prefixLog) {
+        if (!battle) return;
+        const m = battle.monster;
+        let msg = prefixLog ? `${prefixLog} ` : '';
+
+        if (battle.wardMoves > 0) {
+          battle.wardMoves--;
+          msg += `The ${m.name} attacks with ${m.atk}... Your protection spell blocks the blow!`;
+          battle.log = msg;
+          SFX.miss();
+          return;
+        }
+
+        const hitRoll = dieroll(1, 20) + Math.floor(m.agl / 2);
+        const dodgeTarget = 8 + Math.floor(state.agl / 2);
+        if (hitRoll < dodgeTarget) {
+          msg += `The ${m.name} attacks with ${m.atk}... miss!`;
+          battle.log = msg;
+          SFX.miss();
+          return;
+        }
+
+        if (state.armorIdx >= 0 && state.inv[state.armorIdx]) {
+          const armSlot = state.inv[state.armorIdx];
+          const armTpl = ITEMS[armSlot.id];
+          if (armTpl && Math.random() < Math.min(0.45, armTpl.eff * 0.08)) {
+            armSlot.hits--;
+            msg += `Your ${armTpl.name} blocks the blow!`;
+            if (armSlot.hits <= 0) {
+              msg += ` Your ${armTpl.name} becomes useless.`;
+              removeItemAt(state.armorIdx);
+            }
+            battle.log = msg;
+            SFX.miss();
+            return;
+          }
+        }
+
+        const dmg = Math.max(1, dieroll(m.dice[0], m.dice[1]) + Math.floor(m.str / 3));
+        state.hp = Math.max(0, state.hp - dmg);
+        msg += `${m.name} strikes with ${m.atk} for ${dmg} damage!`;
+        battle.log = msg;
+        SFX.hit();
+
+        if (state.hp <= 0) {
+          handlePlayerDefeat();
+        }
+      }
+
+      function battleFight() {
+        if (!battle) return;
+        const m = battle.monster;
+        const wepSlot = state.weaponIdx >= 0 ? state.inv[state.weaponIdx] : null;
+        const wepTpl = wepSlot ? ITEMS[wepSlot.id] : null;
+        const wepName = wepTpl ? wepTpl.name : 'fists';
+        const dice = wepTpl && wepTpl.dice ? wepTpl.dice : [1, 3];
+
+        const hitRoll = dieroll(1, 20) + Math.floor(state.agl / 2);
+        const target = 7 + Math.floor(m.agl / 2);
+        let log = '';
+
+        if (hitRoll < target) {
+          log = `You attack with ${wepName}... Deflected by ${m.def}!`;
+          SFX.miss();
+        } else {
+          const dmg = Math.max(1, dieroll(dice[0], dice[1]) + Math.floor(state.str / 2));
+          m.curHp = Math.max(0, m.curHp - dmg);
+          log = `You hit with ${wepName} for ${dmg} damage!`;
+          SFX.hit();
+          if (wepSlot && wepTpl) {
+            wepSlot.hits--;
+            if (wepSlot.hits <= 0) {
+              log += ` ${wepName} broke!`;
+              removeItemAt(state.weaponIdx);
+            }
+          }
+        }
+
+        if (m.curHp <= 0) {
+          finishBattleWin();
+          return;
+        }
+        enemyTurn(log);
+        if (battle) render();
+      }
+
+      function battleCast(sid) {
+        if (!battle) return;
+        const sp = SPELLS[sid];
+        if (!sp) return;
+        if (state.sp < sp.sp) {
+          battle.mode = 'cmd';
+          battle.log = 'Not enough SP!';
+          SFX.miss();
+          render();
+          return;
+        }
+        state.sp -= sp.sp;
+        battle.mode = 'cmd';
+        SFX.spell();
+        let log = '';
+
+        if (sp.kind === 'heal') {
+          const amt = dieroll(sp.dice[0], sp.dice[1]) + Math.floor(state.int / 2);
+          state.hp = Math.min(state.maxHp, state.hp + amt);
+          log = `You cast ${sp.name}... Recovered ${amt} hit points!`;
+        } else if (sp.kind === 'buff') {
+          battle.wardMoves = sp.moves;
+          log = `You cast ${sp.name}! Arcane ward shields you.`;
+        } else {
+          const dmg = dieroll(sp.dice[0], sp.dice[1]) + Math.floor(state.int / 2);
+          battle.monster.curHp = Math.max(0, battle.monster.curHp - dmg);
+          log = `You cast ${sp.name}... ${dmg} damage!`;
+          if (battle.monster.curHp <= 0) {
+            finishBattleWin();
+            return;
+          }
+        }
+
+        enemyTurn(log);
+        if (battle) render();
+      }
+
+      function battleUseItem(idx) {
+        if (!battle) return;
+        const slot = state.inv[idx];
+        if (!slot) return;
+        const tpl = ITEMS[slot.id];
+        battle.mode = 'cmd';
+        let log = '';
+
+        if (tpl.type === 'weapon') {
+          state.weaponIdx = idx;
+          log = `You equip your ${tpl.name}.`;
+          SFX.click();
+        } else if (tpl.type === 'heal') {
+          state.hp = Math.min(state.maxHp, state.hp + tpl.heal);
+          removeItemAt(idx);
+          log = `Recovered ${tpl.heal} hit points!`;
+          SFX.spell();
+        }
+        enemyTurn(log);
+        if (battle) render();
+      }
+
+      function battleRun() {
+        if (!battle) return;
+        const chance = Math.max(0.25, Math.min(0.85, 0.55 + (state.agl - battle.monster.agl) * 0.05));
+        if (Math.random() < chance) {
+          battle = null;
+          openDialogue('sign', ['You manage to escape!!']);
+        } else {
+          enemyTurn('You try to flee... and fail!');
+          if (battle) render();
+        }
+      }
+
+      // =========================================================================
+      // 8. ARKHAM STORY INTERACTIONS & NPC VISIBILITY
+      // =========================================================================
+      function isNpcHidden(npc) {
+        const f = state ? state.flags : {};
+        switch (npc.id) {
+          case 'aunt_diary_spot':    return !!f.f_diary1;
+          case 'basement_draft':     return !!f.f_basement_open;
+          case 'basement_rat':       return !!f.f_rat_dead;
+          case 'corbitt_boss':       return !!f.f_corbitt_dead;
+          case 'morgue_door':        return !!f.f_morgue_open;
+          case 'librarian':          return !!f.f_martin_diary2;
+          case 'martin_lib':         return !!f.f_martin_diary1;
+          case 'necronomicon_spot':  return !f.f_martin_diary2 || !!f.f_necronomicon;
+          case 'pulpit_book':        return !!f.f_pulpit_book;
+          case 'cemetery_ghoul':     return !!f.f_cemetery_ghoul_dead;
+          case 'martin_pub':         return !f.f_banish_plan;
+          case 'woods_cultist':      return !!f.f_woods_cultist;
+          case 'woods_ghoul_priest': return !!f.f_woods_priest;
+          case 'woods_dark_young':   return !!f.f_dark_young_dead;
+          default: return false;
+        }
+      }
+
+      function interactNpc(npc) {
+        if (!npc) return;
+        const f = state.flags;
+
+        if (npc.kind === 'shop') {
+          openShop(npc.shopId);
+          return;
+        }
+
+        switch (npc.id) {
+          case 'newsboy':
+            if (!f.f_newspaper) {
+              f.f_newspaper = true;
+              openDialogue('newsboy', [
+                '"Welcome to fabulous Arkham, mister. Interest you in a newspaper? It\'s for a good cause!" Eager to find out more about the black fog, you shell out six pence.',
+                'Arkham Advertiser, Oct. 30th, 1926: A mysterious black fog surrounded the city last night, making it nearly impossible to enter or exit.',
+                'The Mayor warns all townsfolk to avoid entering the fog. Trains are still arriving and departing.'
+              ]);
+            } else {
+              openDialogue('newsboy', [
+                '"Ain\'t no news, what with the fog and all. Most folks are just stayin\' locked up tight in their homes. The whole town is as dead as a doornail."'
+              ]);
+            }
+            break;
+
+          case 'cabbie':
+            openDialogue('cabbie', [
+              '"Good evenin\', guvnah! Your Uncle Phillip asked that I give you a ride to his home. The fare\'s already been paid for."',
+              'You arrive in front of the house you remember playing in as a child. The cabbie wishes you a good evening and drives off.'
+            ], () => {
+              state.mapId = 'overworld';
+              state.x = 18;
+              state.y = 4;
+              state.dir = 'N';
+            });
+            break;
+
+          case 'station_clerk':
+            openDialogue('cabbie', [
+              '"Welcome to Arkham Station. We\'re sorry, but the train system is only being used for emergency transport. The next passenger service isn\'t until November first."'
+            ]);
+            break;
+
+          case 'uncle':
+            if (!f.f_uncle_intro) {
+              f.f_uncle_intro = true;
+              syncMapTilesFromFlags();
+              openDialogue('uncle', [
+                '"It is so good to see you, nephew! I am afraid the news only gets worse: the police have discovered your Aunt Margaret was murdered!"',
+                '"Some foul sorcery has surrounded Arkham with a mysterious black fog. I know your fine investigative skills can find her murderer."',
+                '"Her house is on the NW corner of Parsonage and Lich, to the south. You\'ll recognize her apple trees out front. Here\'s a key to the front door!"'
+              ]);
+            } else if (f.f_diary1 && !f.f_uncle_diary1) {
+              f.f_uncle_diary1 = true;
+              openDialogue('uncle', [
+                'You show your Uncle the diary. "Hmm, what an odd journal. The ink used appears to have been blood! It must be connected to Margaret\'s murder."',
+                '"I have a friend, Professor Martin, who teaches linguistics at Miskatonic University. You should find him at the University Library on Lich St."'
+              ]);
+            } else if (f.f_autopsy && f.f_advertiser && !f.f_slept) {
+              openDialogue('uncle', [
+                '"It is late, nephew. I would very much like to hear about your exploits, but it will have to wait until morning. You can sleep in the guest bed here."'
+              ]);
+            } else if (f.f_slept && !f.f_funeral) {
+              openDialogue('uncle', [
+                'Your Uncle already left for the funeral at the Church of Our Lady of Grace on Church St. Check the note on his desk.'
+              ]);
+            } else if (f.f_funeral) {
+              openDialogue('uncle', [
+                'Your Uncle looks exhausted from the funeral and grief. You think it best to let him rest while you follow the clues.'
+              ]);
+            } else if (f.f_uncle_diary1) {
+              openDialogue('uncle', [
+                '"Have you shown the diary to Professor Martin yet? You should find him at the Miskatonic University Library on Lich St."'
+              ]);
+            } else {
+              openDialogue('uncle', [
+                '"There must be some clue the police missed inside your Aunt\'s house on the corner of Parsonage and Lich streets."'
+              ]);
+            }
+            break;
+
+          case 'guest_bed':
+            if (f.f_autopsy && f.f_advertiser && !f.f_slept) {
+              f.f_slept = true;
+              state.hp = state.maxHp;
+              state.sp = state.maxSp;
+              openDialogue('diary', [
+                'You slip into a nightmare-filled sleep, where unspeakable creatures pursue you through twisted streets and ravage your flesh with scaly claws.',
+                'You awake to a quiet house, fully rested. You dress quickly and notice a note on your Uncle\'s desk.'
+              ]);
+            } else {
+              state.hp = state.maxHp;
+              state.sp = state.maxSp;
+              openDialogue('sign', ['You take a short rest on the guest bed. HP and SP restored!']);
+            }
+            break;
+
+          case 'uncle_desk':
+            if (f.f_slept) {
+              openDialogue('diary', [
+                'There is a note on the desk: "I had to leave early to attend to funeral matters. I will meet you at the Church on Parsonage St. - Uncle"'
+              ]);
+            } else {
+              openDialogue('diary', ['Your Uncle\'s writing desk is neatly arranged with letters and funeral papers.']);
+            }
+            break;
+
+          case 'aunt_diary_spot':
+            openDialogue('diary', [
+              'In one of the boxes you find a rusty knife which suddenly leaps out of your hand and flies through the air, lunging toward you!'
+            ], () => {
+              startBattle('magic_knife', () => {
+                f.f_diary1 = true;
+                addItem('rusty_knife');
+                grantKeyItem('diary1');
+                openDialogue('diary', [
+                  'The battered knife falls to the ground and stops moving. You carefully pick it up.',
+                  'Beneath the boxes you also find a strange diary written in erratic, undecipherable script with bizarre pictures. Maybe Uncle Phillip knows something about this!'
+                ]);
+              });
+            });
+            break;
+
+          case 'basement_draft':
+            if (f.f_basement_open) return;
+            if ((hasItem('crowbar') || f.f_crowbar) && f.f_church_records) {
+              f.f_basement_open = true;
+              syncMapTilesFromFlags();
+              SFX.unlock();
+              openDialogue('sign', [
+                'The boards seem loose. You take your crowbar and pry the boards apart! In a few moments you are greeted by a foul odor and a dark crawlspace.'
+              ]);
+            } else if (hasItem('crowbar') || f.f_crowbar) {
+              openDialogue('sign', [
+                'There seems to be a draft coming through the boards on the wall here. You should check the church records about Walter Corbitt before tearing down your Aunt\'s basement.'
+              ]);
+            } else {
+              openDialogue('sign', [
+                'Hmmm. There seems to be a draft coming through the boards on the wall here. That\'s unusual in a basement.'
+              ]);
+            }
+            break;
+
+          case 'basement_rat':
+            openDialogue('diary', [
+              'As you step into the crawlspace, you are almost overcome by the horrible stench—and quickly distracted by a sea of large rats!'
+            ], () => {
+              startBattle('large_rat', () => {
+                f.f_rat_dead = true;
+                openDialogue('sign', [
+                  'Killing one of the large rats frightens the others off into the shadows. Deeper inside lies a rotting corpse...'
+                ]);
+              });
+            });
+            break;
+
+          case 'corbitt_boss':
+            openDialogue('diary', [
+              'As you draw closer to the rotting corpse, it begins to vibrate! In an unnatural movement, Walter Corbitt rises up and howls at you!'
+            ], () => {
+              startBattle('walter_corbitt', () => {
+                f.f_corbitt_dead = true;
+                grantKeyItem('diary2');
+                syncMapTilesFromFlags();
+                openDialogue('diary', [
+                  'The thing which was once Walter Corbitt dissipates to the floor in a cloud of foul dust. Your Aunt\'s murder is now revenged!',
+                  'In the rags you find a more recent version of Walter\'s Diary! Professor Martin would love to see this—he lives on Pickman St., right across from the hospital.'
+                ]);
+              });
+            });
+            break;
+
+          case 'librarian':
+            if (!f.f_martin_diary1) {
+              openDialogue('librarian', [
+                '"Welcome to the Miskatonic University Library! Looking for Professor Martin? He\'s usually right up in the northern Literature section."'
+              ]);
+            } else {
+              openDialogue('librarian', [
+                '"Did you catch the professor before he left?" You reply that he was right where she said. She laughs and wishes you a good night.'
+              ]);
+            }
+            break;
+
+          case 'martin_lib':
+            if (!f.f_diary1) {
+              openDialogue('martin', [
+                '"Ah, hello. I am Professor Martin. Unless you have an unusual linguistic text for me to examine, I must return to my research."'
+              ]);
+            } else {
+              f.f_martin_diary1 = true;
+              openDialogue('martin', [
+                '"What interesting inscriptions! This diary was written almost 50 years ago by Walter Corbitt, who sought to prolong his life through the occult."',
+                '"There is a frightening reference to extracting human pineal glands to dissuade death. Check with the coroner at Arkham Hospital on Pickman St."',
+                '"There is also mention of the \'Church of Our Lord Granter of Secrets\'. Ask Stanley at the Arkham Advertiser on College St. I\'ll keep translating at my home across from the hospital!"'
+              ]);
+            }
+            break;
+
+          case 'necronomicon_spot':
+            f.f_necronomicon = true;
+            grantKeyItem('necronomicon');
+            SFX.unlock();
+            openDialogue('necronomicon', [
+              'You find that which you sought! The Necronomicon of the Mad Arab Abdul Alhazred—the Black Book itself!',
+              'Hurry back to Professor Martin\'s house on Pickman St.!'
+            ]);
+            break;
+
+          case 'nurse':
+            if (f.f_martin_diary1 && !f.f_morgue_key) {
+              f.f_morgue_key = true;
+              SFX.unlock();
+              openDialogue('nurse', [
+                'You show your P.I. badge and ask about Aunt Margaret. "I\'m sorry about your Aunt\'s death. The Coroner is in the morgue just behind me. Here\'s the key."'
+              ]);
+            } else if (f.f_autopsy) {
+              openDialogue('nurse', [
+                '"Thank you for returning the morgue key, detective. Please take care out there in this awful fog."'
+              ]);
+            } else {
+              openDialogue('nurse', [
+                '"Hello. Are you here to visit a patient? If you\'re just wandering around, please step outside so you don\'t bother our patients."'
+              ]);
+            }
+            break;
+
+          case 'morgue_door':
+            if (f.f_morgue_open) return;
+            if (f.f_morgue_key) {
+              f.f_morgue_open = true;
+              syncMapTilesFromFlags();
+              SFX.unlock();
+              openDialogue('sign', ['The key unlocks the door to the morgue.']);
+            } else {
+              openDialogue('sign', ['The sign on the door reads: No non-medical personnel.']);
+            }
+            break;
+
+          case 'coroner':
+            f.f_autopsy = true;
+            openDialogue('nurse', [
+              'You inquire about your Aunt possibly missing her pineal gland. "I\'m just finishing a second autopsy now. You may examine her body yourself."',
+              'Even through your tears you can see the large hole in your Aunt\'s forehead where her pineal gland was extracted. What sort of monster could do this?'
+            ]);
+            break;
+
+          case 'stanley':
+            if (f.f_martin_diary1) {
+              openDialogue('cabbie', [
+                '"I remember the Church of Our Lord Granter of Secrets; it\'s boarded up on Church St. between West & Boundary. Old Mr. Corbitt was unforgettable—check our archive bookshelf in the back!"'
+              ]);
+            } else {
+              openDialogue('cabbie', [
+                '"Hi there. We print the Arkham Advertiser here and are very busy, so unless you need a specific archive..."'
+              ]);
+            }
+            break;
+
+          case 'archive_shelf':
+            if (!f.f_martin_diary1) {
+              openDialogue('newspaper', [
+                'Stacks of back issues of the Arkham Advertiser. You aren\'t quite sure what name or church to search for yet.'
+              ]);
+              break;
+            }
+            f.f_advertiser = true;
+            openDialogue('newspaper', [
+              'You dig through old newspapers about Walter Corbitt: he previously owned your Aunt\'s house and had a history of violent accidents involving knives.',
+              'Walter Corbitt\'s funeral in 1866 was presided over by a priest from the "Church of Our Lord Granter of Secrets".'
+            ]);
+            break;
+
+          case 'priest':
+            if (!f.f_slept) {
+              openDialogue('priest', [
+                '"Welcome, my son. Margaret\'s funeral will take place tomorrow morning. Please get some rest at your Uncle\'s house tonight."'
+              ]);
+            } else if (!f.f_funeral) {
+              f.f_funeral = true;
+              openDialogue('priest', [
+                '"We have gathered here today in remembrance of Margaret Jones, a caring soul whose goodness touched us all..."',
+                'After the service, the priest speaks privately: "The Church of Our Lord Granter of Secrets stands on Church St., between West and Boundary. Its congregation was slaughtered years ago."',
+                '"If you plan on going inside, you\'ll need a tool to pry off the boards. Try Palmer\'s Provisions down on Water Street."'
+              ]);
+            } else {
+              openDialogue('priest', [
+                '"Palmer\'s Provisions on Water Street should have a crowbar to open the boarded-up church on Church St. My prayers go with you this Hallows Eve."'
+              ]);
+            }
+            break;
+
+          case 'palmer_clerk':
+            if (f.f_funeral && !f.f_crowbar) {
+              f.f_crowbar = true;
+              grantKeyItem('crowbar');
+              SFX.unlock();
+              openDialogue('nurse', [
+                '"Looking for a tool to pry boards with? I have just the thing!" She hands you a Crowbar. You smile and tell her to put it on your Uncle\'s tab.'
+              ], () => openShop('provisions'));
+            } else {
+              openShop('provisions');
+            }
+            break;
+
+          case 'pulpit_book':
+            f.f_pulpit_book = true;
+            if (!state.spells.includes('ward')) state.spells.push('ward');
+            SFX.spell();
+            openDialogue('diary', [
+              'Chained to the pulpit you find a dusty occult tome and pry it free with your crowbar. From its pages you learn the spell "Flesh Ward"!'
+            ]);
+            break;
+
+          case 'church_records':
+            f.f_church_records = true;
+            openDialogue('diary', [
+              'In the church records you find a document stating that Walter Corbitt was buried in the basement of his house "in accordance with his wishes and the wishes of that One Who Waits in the Dark."',
+              'Your Aunt Margaret lived in Corbitt\'s old house! Search her basement closely!'
+            ]);
+            break;
+
+          case 'martin_home':
+            if (!f.f_martin_diary2) {
+              f.f_martin_diary2 = true;
+              openDialogue('martin', [
+                'Professor Martin leafs crazily through the second diary. "Yes! A great evil is coming to Arkham tonight—a cult is attempting to summon unspeakable horrors!"',
+                '"We must read the dark book in the Miskatonic Library. It\'s closed for All Hallows Eve, so use your crowbar on a side window and bring back the Necronomicon!"'
+              ]);
+            } else if (f.f_necronomicon && !f.f_banish_plan) {
+              f.f_banish_plan = true;
+              removeItemById('necronomicon');
+              grantKeyItem('shovel');
+              SFX.unlock();
+              openDialogue('martin', [
+                '"Ah, the Necronomicon! Tonight the cult will summon a Dark Young of Shub-Niggurath! To banish it requires two ingredients: The Heart of an Angel and The Head of a Devil."',
+                'He hands you a Shovel and the banishing page. "Your Aunt Margaret was pure of heart—her fresh grave lies in Arkham Cemetery."',
+                '"For the Head of a Devil, check with the Arkham Police Station on Church St. I will gather weapons and meet you at the Arkham Pub on Church St.!"'
+              ]);
+            } else if (!f.f_necronomicon) {
+              openDialogue('martin', [
+                '"Quickly now, go to the Library on Lich St. and retrieve the Necronomicon! If your crowbar doesn\'t work on the door, try the window!"'
+              ]);
+            } else {
+              openDialogue('martin', [
+                '"Once you have the Heart of an Angel and the Head of a Devil, meet me at the Arkham Pub on Church St.!"'
+              ]);
+            }
+            break;
+
+          case 'officer':
+            if (f.f_banish_plan) {
+              f.f_police_childe = true;
+              openDialogue('officer', [
+                'You ask who the most evil person to ever set foot in Arkham was. "Xavier Childe, a truly ghastly fiend who escaped state prison with an accomplice."',
+                '"Childe\'s whereabouts are unknown, but his accomplice wound up in Arkham Asylum on Lich St. His name is Arlo Knowles—watch out, he\'s a pathological liar!"'
+              ]);
+            } else if (f.f_autopsy) {
+              openDialogue('officer', [
+                'You tell the officer about your Aunt\'s missing pineal gland. "Really? We\'ll add that to our case file. Let us know if you find more evidence!"'
+              ]);
+            } else {
+              openDialogue('officer', [
+                '"Nothing new on your Aunt\'s murder yet, P.I. We\'ll let you know if anything turns up."'
+              ]);
+            }
+            break;
+
+          case 'asylum_clerk':
+            if (f.f_police_childe) {
+              openDialogue('nurse', [
+                'You show your P.I. badge and ask for Arlo Knowles. "He\'s right up in the northwest cell. Try not to agitate him!"'
+              ]);
+            } else {
+              openDialogue('nurse', [
+                '"Good evening. These patients have been locked up tight for months. Maybe the Police know something."'
+              ]);
+            }
+            break;
+
+          case 'arlo':
+            if (f.f_police_childe) {
+              f.f_arlo_done = true;
+              openDialogue('hag', [
+                'Remembering Arlo is a pathological liar, you ask if Xavier Childe is alive. "Yes, strong as an ox, journeying far away in Africa, and he\'d want to lie next to the mayor!"',
+                'Reversing his lies, you deduce Xavier Childe is quite dead and buried on the outskirts of Arkham—check with the mortician at Arkham Cemetery!'
+              ]);
+            } else {
+              openDialogue('hag', [
+                '"Let me out! I\'m the President of the United States! Don\'t you know who I am?!"'
+              ]);
+            }
+            break;
+
+          case 'mortician':
+            if (f.f_arlo_done) {
+              f.f_mortician_grave = true;
+              openDialogue('priest', [
+                '"You seek the grave of Xavier Childe?" He checks his ledger. "It lies in the southeastern plot of the cemetery, past the pine tree."'
+              ]);
+            } else {
+              openDialogue('priest', [
+                'In a raspy voice, the mortician asks: "Might I interest you in a grave? Or perhaps our layaway plan?"'
+              ]);
+            }
+            break;
+
+          case 'aunt_grave':
+            if (f.f_heart) {
+              openDialogue('sign', ['Your Aunt Margaret\'s grave has been refilled. May she rest in peace.']);
+            } else if (f.f_banish_plan && (hasItem('shovel') || f.f_banish_plan)) {
+              f.f_heart = true;
+              grantKeyItem('heart');
+              syncMapTilesFromFlags();
+              SFX.spooky();
+              openDialogue('diary', [
+                'Filled with guilt, you dig into the loose dirt until you uncover your Aunt\'s coffin. You retrieve the Heart of an Angel and quickly fill the grave back in.'
+              ]);
+            } else {
+              openDialogue('sign', ['The fresh gravestone reads: "Margaret Jones — Beloved Aunt."']);
+            }
+            break;
+
+          case 'childe_grave':
+            if (f.f_head) {
+              openDialogue('sign', ['The disturbed grave of Xavier Childe lies silent.']);
+            } else if (f.f_arlo_done && (hasItem('shovel') || f.f_banish_plan)) {
+              f.f_head = true;
+              grantKeyItem('head');
+              syncMapTilesFromFlags();
+              SFX.spooky();
+              openDialogue('diary', [
+                'The gravestone reads "X. Childe". You dig furiously, retrieve the rotted Head of a Devil, and cover the hole. Time to meet Professor Martin at the Arkham Pub on Church St.!'
+              ]);
+            } else {
+              openDialogue('sign', ['A weathered gravestone marked "X. Childe".']);
+            }
+            break;
+
+          case 'cemetery_ghoul':
+            openDialogue('diary', ['A hunched ghoul leaps from behind a headstone with rancid claws!'], () => {
+              startBattle('ghoul', () => { f.f_cemetery_ghoul_dead = true; });
+            });
+            break;
+
+          case 'martin_pub':
+            if (f.f_heart && f.f_head) {
+              if (!hasItem('tommygun')) {
+                grantKeyItem('tommygun');
+                const tgIdx = state.inv.findIndex(it => it.id === 'tommygun');
+                if (tgIdx >= 0) state.weaponIdx = tgIdx;
+              }
+              openDialogue('martin', [
+                '"Excellent work! Here—I obtained a Thompson submachine gun for you! The ritual site is on a secluded hilltop deep in the forest north of the Miskatonic."',
+                '"My car is parked outside. Let us go at once!" You drive to the edge of the dark woods, where eerie chanting echoes through the trees...'
+              ], () => {
+                state.mapId = 'woods';
+                state.x = 4;
+                state.y = 8;
+                state.dir = 'N';
+              });
+            } else if (f.f_banish_plan) {
+              openDialogue('martin', [
+                '"Do you have both the Heart of an Angel and the Head of a Devil yet? Hurry—the ritual begins tonight!"'
+              ]);
+            } else {
+              openDialogue('martin', [
+                'The Arkham Pub is dim and quiet, patrons muttering nervously about the black fog.'
+              ]);
+            }
+            break;
+
+          case 'woods_cultist':
+            openDialogue('diary', [
+              'A man in a black robe leaps out of the darkness and swings a sacrificial axe at Professor Martin! It\'s Tommygun time!'
+            ], () => {
+              startBattle('cultist', () => {
+                f.f_woods_cultist = true;
+                openDialogue('martin', [
+                  'Your machine gun quiets its rattle. Professor Martin lies mortally wounded from the cultist\'s axe—you must press north alone to stop the ritual!'
+                ]);
+              });
+            });
+            break;
+
+          case 'woods_ghoul_priest':
+            openDialogue('diary', [
+              '"Ia! Ia! Shub-Niggurath!" A dark-robed Ghoul Priest leaps from the shadows with extended claws!'
+            ], () => {
+              startBattle('ghoul_priest', () => {
+                f.f_woods_priest = true;
+                openDialogue('diary', [
+                  'The fiendish Ghoul Priest collapses. Just ahead stands a bloodstained altar in the clearing!'
+                ]);
+              });
+            });
+            break;
+
+          case 'woods_dark_young':
+            openDialogue('dark_young', [
+              'Tree branches snap as a monstrous Dark Young lurches before the altar, its tentacles writhing! You raise the Heart and Head and shout the Necronomicon words to weaken it!'
+            ], () => {
+              startBattle('dark_young', () => {
+                f.f_dark_young_dead = true;
+                openDialogue('dark_young', [
+                  'You finish reciting the banishment page as the Thing dissolves into foul ooze and fades into nothingness!',
+                  'Behind the altar, you see the dark hole where the remaining cultist vanished.'
+                ]);
+              });
+            });
+            break;
+
+          case 'cult_hole':
+            if (!f.f_dark_young_dead) {
+              openDialogue('sign', ['You must banish the Dark Young before approaching the altar hole!']);
+            } else {
+              SFX.victory();
+              screen = 'victory';
+              render();
+            }
+            break;
+
+          case 'guild_master':
+            guildState = { mode: 'main', sel: 0, msg: '' };
+            screen = 'guild';
+            SFX.click();
+            render();
+            break;
+
+          case 'old_hag':
+            if (!f.f_hag_scroll) {
+              f.f_hag_scroll = true;
+              if (!state.spells.includes('disperse')) state.spells.push('disperse');
+              SFX.spell();
+              openDialogue('hag', [
+                '"I am glad you\'ve come. You must stop what they are trying to do. Take this ancient scroll!" You learn the spell "Disperse Unholy"!'
+              ]);
+            } else {
+              openDialogue('hag', ['"Use the holy spell wisely against the darkness, investigator. Now be off!"']);
+            }
+            break;
+
+          case 'hawkins':
+            if (!f.f_hawkins_beer) {
+              f.f_hawkins_beer = true;
+              addItem('ale');
+              openDialogue('cabbie', [
+                '"Hi there, mate. Name\'s Hawkins! Welcome back to Arkham—let me buy you a pint of Dark Ale!"'
+              ]);
+            } else {
+              openDialogue('cabbie', ['"Stay out of that creepy black fog, mate!"']);
+            }
+            break;
+
+          case 'subgenius_preacher':
+            openDialogue('priest', [
+              '"Hello friend! The world ends tomorrow and you may die! Just send $30 to the Church of the SubGenius and we\'ll reserve a seat on an X-ist escape saucer!"'
+            ]);
+            break;
+        }
+      }
+
+      // =========================================================================
+      // 9. MOVEMENT, WARPS & INTERACTION
+      // =========================================================================
+      function handleTileInteraction(nx, ny) {
+        const map = MAPS[state.mapId];
+        if (!map) return false;
+
+        // 1. Check NPCs/objects at target tile
+        if (map.npcs) {
+          const npc = map.npcs.find(n => n.x === nx && n.y === ny && !isNpcHidden(n));
+          if (npc) {
+            interactNpc(npc);
+            return true;
+          }
+        }
+
+        // 2. Check street signs & building plaques
+        if (map.events) {
+          const ev = map.events.find(e => e.x === nx && e.y === ny);
+          if (ev) {
+            openDialogue(ev.portrait, ev.text);
+            return true;
+          }
+        }
+
+        // 3. Check warps / doors / custom entry points
+        if (map.warps) {
+          const warp = map.warps.find(w => w.x === nx && w.y === ny);
+          if (warp) {
+            const f = state.flags;
+            if (warp.custom === 'library_door') {
+              if (f.f_martin_diary2) {
+                openDialogue('sign', [
+                  'The door is locked, and a sign reads "Closed for All Hallows Eve". No amount of prying could budge the heavy iron doors.'
+                ]);
+                return true;
+              }
+            } else if (warp.custom === 'library_window') {
+              if (!f.f_window_broken) {
+                if (f.f_martin_diary2 && (hasItem('crowbar') || f.f_crowbar)) {
+                  f.f_window_broken = true;
+                  syncMapTilesFromFlags();
+                  SFX.hit();
+                  openDialogue('sign', [
+                    'You attempt to pry the window open with your crowbar, then decide to shatter it instead and climb inside!'
+                  ], () => {
+                    state.mapId = warp.to;
+                    state.x = warp.tx;
+                    state.y = warp.ty;
+                    state.dir = 'N';
+                  });
+                  return true;
+                }
+                openDialogue('sign', ['A sturdy library window. Better use the main entrance next door.']);
+                return true;
+              }
+            } else if (warp.custom === 'library_window_exit') {
+              if (!f.f_window_broken) {
+                openDialogue('sign', ['A closed library window overlooking Lich Street.']);
+                return true;
+              }
+            } else if (warp.custom === 'secrets_door') {
+              if (!f.f_secrets_open) {
+                if (hasItem('crowbar') || f.f_crowbar) {
+                  f.f_secrets_open = true;
+                  syncMapTilesFromFlags();
+                  SFX.unlock();
+                  openDialogue('sign', [
+                    'You easily pry the boards off of the door. If someone saw you, you\'ll have a lot of explaining to do.'
+                  ], () => {
+                    state.mapId = warp.to;
+                    state.x = warp.tx;
+                    state.y = warp.ty;
+                    state.dir = 'N';
+                  });
+                  return true;
+                }
+                openDialogue('sign', ['Heavy boards seal the Church of Our Lord Granter of Secrets. You need a crowbar to pry them off.']);
+                return true;
+              }
+            } else if (warp.reqFlag && !f[warp.reqFlag]) {
+              openDialogue('sign', [warp.lockedMsg || 'The door is locked.']);
+              return true;
+            }
+
+            state.mapId = warp.to;
+            state.x = warp.tx;
+            state.y = warp.ty;
+            syncMapTilesFromFlags();
+            SFX.tick();
+            render();
+            return true;
+          }
+        }
+
+        return false;
+      }
+
+      function movePlayer(dx, dy) {
+        if (!state || screen !== 'map') return;
+        if (dx > 0) state.dir = 'E';
+        else if (dx < 0) state.dir = 'W';
+        else if (dy > 0) state.dir = 'S';
+        else if (dy < 0) state.dir = 'N';
+        state.step++;
+
+        const map = MAPS[state.mapId];
+        const rows = map.tiles.length;
+        const cols = map.tiles[0].length;
+        const nx = state.x + dx;
+        const ny = state.y + dy;
+
+        if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) {
+          render();
+          return;
+        }
+
+        if (handleTileInteraction(nx, ny)) return;
+
+        const tile = map.tiles[ny][nx];
+        if (tile === T.FOG) {
+          openDialogue('sign', ['The thick black fog is impenetrable—venturing inside would leave you hopelessly lost!']);
+          return;
+        }
+        if (SOLID_TILES.has(tile)) {
+          render();
+          return;
+        }
+
+        state.x = nx;
+        state.y = ny;
+        SFX.tick();
+        render();
+      }
+
+      function interactAhead() {
+        if (!state || screen !== 'map') return;
+        const delta = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] }[state.dir] || [0, 1];
+        const nx = state.x + delta[0];
+        const ny = state.y + delta[1];
+        if (handleTileInteraction(nx, ny)) return;
+        // Also check current tile (e.g. pit or doorway)
+        handleTileInteraction(state.x, state.y);
+      }
+
+      // =========================================================================
+      // 10. PALMOS 160x160 CANVAS RENDERER
+      // =========================================================================
+      function setFont(size = 8, bold = false) {
+        ctx.font = `${bold ? 'bold ' : ''}${size}px monospace`;
+        ctx.textBaseline = 'top';
+      }
+
+      function drawText(text, x, y, color, size = 8, bold = false, maxWidth = null) {
+        ctx.fillStyle = color;
+        setFont(size, bold);
+        if (maxWidth !== null) {
+          ctx.fillText(text, Math.floor(x), Math.floor(y), Math.floor(maxWidth));
+        } else {
+          ctx.fillText(text, Math.floor(x), Math.floor(y));
+        }
+      }
+
+      function drawTextRight(text, rightX, y, color, size = 8, bold = false, maxWidth = null) {
+        ctx.fillStyle = color;
+        setFont(size, bold);
+        const w = ctx.measureText(text).width;
+        const drawW = maxWidth !== null ? Math.min(w, maxWidth) : w;
+        const x = Math.floor(rightX - drawW);
+        if (maxWidth !== null) {
+          ctx.fillText(text, x, Math.floor(y), Math.floor(maxWidth));
+        } else {
+          ctx.fillText(text, x, Math.floor(y));
+        }
+      }
+
+      function drawCenteredText(text, centerX, y, color, size = 8, bold = false, maxWidth = LCD_W - 8) {
+        ctx.fillStyle = color;
+        setFont(size, bold);
+        const w = ctx.measureText(text).width;
+        const drawW = Math.min(w, maxWidth);
+        const x = Math.floor(centerX - drawW / 2);
+        ctx.fillText(text, x, Math.floor(y), Math.floor(maxWidth));
+      }
+
+      function truncateToWidth(text, maxWidth, size = 8, bold = false) {
+        setFont(size, bold);
+        if (ctx.measureText(text).width <= maxWidth) return text;
+        let out = text;
+        while (out.length > 1 && ctx.measureText(out + '.').width > maxWidth) {
+          out = out.slice(0, -1);
+        }
+        return out + '.';
+      }
+
+      function wrapTextPx(text, maxWidth, size = 8, bold = false) {
+        setFont(size, bold);
+        const paragraphs = String(text).split('\n');
+        const lines = [];
+        for (const para of paragraphs) {
+          const words = para.split(/\s+/).filter(Boolean);
+          if (words.length === 0) {
+            lines.push('');
+            continue;
+          }
+          let cur = '';
+          for (const word of words) {
+            const candidate = cur ? `${cur} ${word}` : word;
+            if (ctx.measureText(candidate).width <= maxWidth) {
+              cur = candidate;
+            } else {
+              if (cur) lines.push(cur);
+              if (ctx.measureText(word).width <= maxWidth) {
+                cur = word;
+              } else {
+                let chunk = '';
+                for (const ch of word) {
+                  if (ctx.measureText(chunk + ch).width <= maxWidth) {
+                    chunk += ch;
+                  } else {
+                    if (chunk) lines.push(chunk);
+                    chunk = ch;
+                  }
+                }
+                cur = chunk;
+              }
+            }
+          }
+          if (cur) lines.push(cur);
+        }
+        return lines;
+      }
+
+      function paginateDialogue(rawPages) {
+        const resultPages = [];
+        const maxLinesPerPage = 11;
+        const besidePortraitLines = 4;
+        const besideWidth = 112; // x = 42 .. 154 (margem direita de 6px)
+        const fullWidth = 148;   // x = 6  .. 154 (margens laterais de 6px)
+
+        setFont(8, false);
+        for (const raw of rawPages) {
+          const words = String(raw).split(/\s+/).filter(Boolean);
+          if (words.length === 0) {
+            resultPages.push([]);
+            continue;
+          }
+          let idx = 0;
+          while (idx < words.length) {
+            const pageLines = [];
+            for (let lineNum = 0; lineNum < maxLinesPerPage && idx < words.length; lineNum++) {
+              const limitW = lineNum < besidePortraitLines ? besideWidth : fullWidth;
+              let cur = '';
+              while (idx < words.length) {
+                const word = words[idx];
+                const candidate = cur ? `${cur} ${word}` : word;
+                if (ctx.measureText(candidate).width <= limitW) {
+                  cur = candidate;
+                  idx++;
+                } else if (!cur) {
+                  let chunk = '';
+                  let k = 0;
+                  while (k < word.length && ctx.measureText(chunk + word[k]).width <= limitW) {
+                    chunk += word[k];
+                    k++;
+                  }
+                  cur = chunk || word[0];
+                  words[idx] = word.slice(cur.length);
+                  if (!words[idx]) idx++;
+                  break;
+                } else {
+                  break;
+                }
+              }
+              pageLines.push({
+                text: cur,
+                x: lineNum < besidePortraitLines ? 42 : 6,
+                maxW: limitW
+              });
+            }
+            resultPages.push(pageLines);
+          }
+        }
+        return resultPages;
+      }
+
+      function drawPalmHeader(title, rightText = '') {
+        const pal = getPal();
+        px(0, 0, LCD_W, 13, pal.ink);
+        const titleMaxW = rightText ? LCD_W - 40 : LCD_W - 8;
+        drawText(title, 4, 2, pal.bg, 9, true, titleMaxW);
+        if (rightText) {
+          drawTextRight(rightText, LCD_W - 4, 3, pal.bg, 8, false, 34);
+        }
+      }
+
+      function drawPalmButton(label, x, y, w, h, onClick, inverted = false) {
+        const pal = getPal();
+        px(x, y, w, h, inverted ? pal.ink : pal.bg);
+        ctx.strokeStyle = pal.ink;
+        ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+        const maxW = Math.max(4, w - 4);
+        let fontSize = 8;
+        setFont(fontSize, true);
+        let tw = ctx.measureText(label).width;
+        if (tw > maxW) {
+          fontSize = 7;
+          setFont(fontSize, true);
+          tw = ctx.measureText(label).width;
+        }
+        const drawW = Math.min(tw, maxW);
+        const tx = x + Math.max(2, (w - drawW) / 2);
+        const ty = y + Math.floor((h - fontSize) / 2);
+        drawText(label, tx, ty, inverted ? pal.bg : pal.ink, fontSize, true, maxW);
+        hitboxes.push({ x, y, w, h, onClick });
+      }
+
+      function render() {
+        hitboxes = [];
+        const pal = getPal();
+        px(0, 0, LCD_W, LCD_H, pal.bg);
+
+        if (screen === 'startup') {
+          drawPalmHeader("Kyle's Quest v3.2");
+          drawCenteredText("KYLE'S QUEST", LCD_W / 2, 24, pal.ink, 12, true, LCD_W - 12);
+          drawCenteredText('Module: ARKHAM', LCD_W / 2, 42, pal.ink, 9, true, LCD_W - 12);
+          drawCenteredText('(c) 1998 Kyle Poole', LCD_W / 2, 56, pal.ink, 8, false, LCD_W - 12);
+          drawCenteredText('Arkham by Clockwork', LCD_W / 2, 68, pal.ink, 8, false, LCD_W - 12);
+
+          drawPalmButton('New Game', 36, 86, 88, 18, () => {
+            state = makeInitialState();
+            syncMapTilesFromFlags();
+            screen = 'map';
+            openDialogue('diary', [
+              'Uncle Phillip\'s letter stated that your Aunt Margaret had died most suddenly.',
+              'You postpone your P.I. work and hop a train back to Arkham. Delayed by a thick black fog, you arrive a day before the funeral.'
+            ]);
+          });
+          drawPalmButton('Continue', 36, 109, 88, 18, () => {
+            if (loadGame()) {
+              screen = 'map';
+              SFX.click();
+              render();
+            } else {
+              SFX.miss();
+            }
+          });
+          drawPalmButton('About', 36, 132, 88, 18, () => {
+            screen = 'about';
+            SFX.click();
+            render();
+          });
+          return;
+        }
+
+        if (screen === 'about') {
+          drawPalmHeader('About Quest v3.2');
+          const lines = wrapTextPx(
+            "Kyle's Quest v3.2\n(c) 1998 Kyle Poole\nPalmOS 160x160 RPG\n\nModule: Arkham (1926)\nLovecraftian mystery recreated faithfully from Quest.prc & Arkham.pdb.",
+            144,
+            8,
+            false
+          );
+          lines.slice(0, 10).forEach((l, i) => drawText(l, 8, 20 + i * 11, pal.ink, 8, false, 144));
+          drawPalmButton('OK', 55, 134, 50, 18, () => {
+            screen = state ? 'map' : 'startup';
+            SFX.click();
+            render();
+          });
+          return;
+        }
+
+        if (screen === 'victory') {
+          drawPalmHeader('ARKHAM COMPLETE!');
+          const lines = wrapTextPx(
+            'Congratulations!\nYou have survived the first Arkham adventure!\n\nYou leap into the hole after the cultists, ready for whatever waits in the dark...',
+            144,
+            8,
+            false
+          );
+          lines.slice(0, 10).forEach((l, i) => drawText(l, 8, 20 + i * 11, pal.ink, 8, i === 0, 144));
+          drawPalmButton('Play Again', 36, 132, 88, 18, () => {
+            screen = 'startup';
+            SFX.click();
+            render();
+          });
+          return;
+        }
+
+        if (screen === 'map') {
+          const map = MAPS[state.mapId];
+          const rows = map.tiles.length;
+          const cols = map.tiles[0].length;
+          const camX = Math.max(0, Math.min(cols - VIEW_TILES, state.x - 4));
+          const camY = Math.max(0, Math.min(rows - VIEW_TILES, state.y - 4));
+
+          for (let vy = 0; vy < VIEW_TILES; vy++) {
+            for (let vx = 0; vx < VIEW_TILES; vx++) {
+              const mx = camX + vx;
+              const my = camY + vy;
+              const tile = (my < rows && mx < cols) ? map.tiles[my][mx] : T.FOG;
+              drawTile(tile, vx * TILE_SIZE, vy * TILE_SIZE, animTick);
+            }
+          }
+
+          if (map.npcs) {
+            for (const npc of map.npcs) {
+              if (isNpcHidden(npc)) continue;
+              const vx = npc.x - camX;
+              const vy = npc.y - camY;
+              if (vx >= 0 && vx < VIEW_TILES && vy >= 0 && vy < VIEW_TILES) {
+                if (['npc', 'shop', 'monster', 'item'].includes(npc.kind)) {
+                  drawNpcSprite(vx * TILE_SIZE, vy * TILE_SIZE, npc.kind);
+                }
+              }
+            }
+          }
+
+          drawHero((state.x - camX) * TILE_SIZE, (state.y - camY) * TILE_SIZE, state.dir, state.step);
+
+          // Compact PalmOS HUD bar at top (pixel-fitted so it never clips)
+          px(0, 0, LCD_W, 11, pal.ink);
+          const hudStats = `HP:${state.hp}/${state.maxHp} $${state.money}`;
+          setFont(7, false);
+          const statsW = Math.min(88, ctx.measureText(hudStats).width);
+          const nameMaxW = Math.max(30, LCD_W - statsW - 8);
+          const mapLabel = truncateToWidth(map.name, nameMaxW, 7, true);
+          drawText(mapLabel, 2, 2, pal.bg, 7, true, nameMaxW);
+          drawTextRight(hudStats, LCD_W - 2, 2, pal.bg, 7, false, statsW + 2);
+          return;
+        }
+
+        if (screen === 'dialogue' && dlg) {
+          const pageBadge = dlg.pages.length > 1 ? `${dlg.idx + 1}/${dlg.pages.length}` : '';
+          drawPalmHeader('Event', pageBadge);
+          drawPortrait32(dlg.portrait, 6, 18);
+          const pageLines = dlg.pages[dlg.idx] || [];
+          pageLines.forEach((lineObj, i) => {
+            drawText(lineObj.text, lineObj.x, 18 + i * 10, pal.ink, 8, false, lineObj.maxW);
+          });
+          drawPalmButton(dlg.idx < dlg.pages.length - 1 ? 'More...' : 'OK', 52, 138, 56, 16, advanceDialogue);
+          return;
+        }
+
+        if (screen === 'battle' && battle) {
+          drawPalmHeader(`Battle: ${battle.monster.name}`);
+          drawMonster48(battle.monster.id, 6, 17, 48);
+          drawText(`You:${state.hp}/${state.maxHp}`, 58, 18, pal.ink, 8, true, 98);
+          drawText(`SP: ${state.sp}/${state.maxSp}`, 58, 30, pal.ink, 8, false, 98);
+          drawText(`Foe:${battle.monster.curHp}/${battle.monster.hp}`, 58, 42, pal.ink, 8, true, 98);
+          if (battle.wardMoves > 0) {
+            drawText(`Ward: ${battle.wardMoves}`, 58, 54, pal.ink, 8, false, 98);
+          }
+
+          // Log box (pixel-wrapped to stay strictly within inner borders)
+          ctx.strokeStyle = pal.ink;
+          ctx.strokeRect(4.5, 68.5, 151, 42);
+          let logSize = 8;
+          let logLines = wrapTextPx(battle.log, 146, logSize, false);
+          let lineStep = 9;
+          if (logLines.length > 4) {
+            logSize = 7;
+            logLines = wrapTextPx(battle.log, 146, logSize, false);
+            lineStep = 8;
+          }
+          logLines.slice(0, 5).forEach((l, i) => {
+            drawText(l, 7, 71 + i * lineStep, pal.ink, logSize, false, 146);
+          });
+
+          if (battle.mode === 'cmd') {
+            drawPalmButton('Fight', 6, 116, 70, 17, battleFight);
+            drawPalmButton('Spells', 84, 116, 70, 17, () => { battle.mode = 'spells'; battle.spellPage = 0; render(); });
+            drawPalmButton('Items', 6, 137, 70, 17, () => { battle.mode = 'items'; battle.itemPage = 0; render(); });
+            drawPalmButton('Run', 84, 137, 70, 17, battleRun);
+          } else if (battle.mode === 'spells') {
+            const totalSpellPages = Math.max(1, Math.ceil(state.spells.length / 3));
+            const sPage = Math.min(battle.spellPage || 0, totalSpellPages - 1);
+            state.spells.slice(sPage * 3, sPage * 3 + 3).forEach((sid, i) => {
+              const sp = SPELLS[sid];
+              drawPalmButton(`${sp.name} (${sp.sp})`, 6, 114 + i * 14, 108, 13, () => battleCast(sid));
+            });
+            drawPalmButton('Back', 118, 114, 36, 14, () => { battle.mode = 'cmd'; render(); });
+            if (totalSpellPages > 1) {
+              drawPalmButton('Next', 118, 132, 36, 14, () => {
+                battle.spellPage = (sPage + 1) % totalSpellPages;
+                render();
+              });
+            }
+          } else if (battle.mode === 'items') {
+            const usable = state.inv.map((it, idx) => ({ it, idx })).filter(o => ITEMS[o.it.id].type === 'heal' || ITEMS[o.it.id].type === 'weapon');
+            const totalPages = Math.max(1, Math.ceil(usable.length / 3));
+            const page = Math.min(battle.itemPage || 0, totalPages - 1);
+            const slice = usable.slice(page * 3, page * 3 + 3);
+            slice.forEach((o, i) => {
+              drawPalmButton(ITEMS[o.it.id].name, 6, 114 + i * 14, 108, 13, () => battleUseItem(o.idx));
+            });
+            drawPalmButton('Back', 118, 114, 36, 14, () => { battle.mode = 'cmd'; render(); });
+            if (totalPages > 1) {
+              drawPalmButton('Next', 118, 132, 36, 14, () => {
+                battle.itemPage = (page + 1) % totalPages;
+                render();
+              });
+            }
+          }
+          return;
+        }
+
+        if (screen === 'status') {
+          drawPalmHeader('Character Status');
+          if (statusTab === 'status') {
+            const wep = state.weaponIdx >= 0 ? ITEMS[state.inv[state.weaponIdx].id].name : 'Fists';
+            const arm = state.armorIdx >= 0 ? ITEMS[state.inv[state.armorIdx].id].name : 'None';
+            drawText(`Health: ${state.hp}/${state.maxHp}`, 6, 18, pal.ink, 8, false, 84);
+            drawTextRight(`SP: ${state.sp}/${state.maxSp}`, 154, 18, pal.ink, 8, false, 62);
+            drawText(`STR:${state.str} AGL:${state.agl} INT:${state.int}`, 6, 32, pal.ink, 8, false, 148);
+            drawText(`Level: ${state.level}`, 6, 46, pal.ink, 8, false, 70);
+            drawTextRight(`Exp: ${state.exp}`, 154, 46, pal.ink, 8, false, 74);
+            drawText(`Train Pts: ${state.tp}`, 6, 60, pal.ink, 8, false, 84);
+            drawTextRight(`Money: $${state.money}`, 154, 60, pal.ink, 8, false, 66);
+            drawText(`Weapon: ${wep}`, 6, 78, pal.ink, 8, false, 148);
+            drawText(`Armour: ${arm}`, 6, 92, pal.ink, 8, false, 148);
+          } else if (statusTab === 'inv') {
+            if (statusSel >= state.inv.length) statusSel = Math.max(0, state.inv.length - 1);
+            state.inv.slice(0, 10).forEach((it, i) => {
+              const tpl = ITEMS[it.id];
+              const eq = (i === state.weaponIdx || i === state.armorIdx) ? '*' : ' ';
+              const sel = i === statusSel;
+              const rowY = 15 + i * 10;
+              if (sel) px(4, rowY, 152, 9, pal.ink);
+              const fg = sel ? pal.bg : pal.ink;
+              drawText(`${eq}${tpl.name}`, 6, rowY + 1, fg, 7, false, 116);
+              drawTextRight(`(${it.hits})`, 154, rowY + 1, fg, 7, false, 30);
+              hitboxes.push({ x: 4, y: rowY, w: 152, h: 10, onClick: () => { statusSel = i; render(); } });
+            });
+            drawPalmButton('Use/Eq', 6, 118, 52, 16, () => {
+              const it = state.inv[statusSel];
+              if (!it) return;
+              const tpl = ITEMS[it.id];
+              if (tpl.type === 'weapon') state.weaponIdx = statusSel;
+              else if (tpl.type === 'armor') state.armorIdx = statusSel;
+              else if (tpl.type === 'heal') {
+                state.hp = Math.min(state.maxHp, state.hp + tpl.heal);
+                removeItemAt(statusSel);
+                statusSel = Math.max(0, Math.min(statusSel, state.inv.length - 1));
+              }
+              SFX.click();
+              render();
+            });
+            drawPalmButton('Drop', 64, 118, 44, 16, () => {
+              const it = state.inv[statusSel];
+              if (!it) return;
+              if (ITEMS[it.id].type === 'key') {
+                SFX.miss();
+                return;
+              }
+              removeItemAt(statusSel);
+              statusSel = Math.max(0, Math.min(statusSel, state.inv.length - 1));
+              SFX.click();
+              render();
+            });
+          } else if (statusTab === 'spells') {
+            state.spells.forEach((sid, i) => {
+              const sp = SPELLS[sid];
+              const sel = i === statusSel;
+              if (sel) px(4, 18 + i * 14, 152, 13, pal.ink);
+              const fg = sel ? pal.bg : pal.ink;
+              drawText(sp.name, 6, 20 + i * 14, fg, 8, false, 112);
+              drawTextRight(`${sp.sp}SP`, 154, 20 + i * 14, fg, 8, false, 34);
+              hitboxes.push({ x: 4, y: 18 + i * 14, w: 152, h: 13, onClick: () => { statusSel = i; render(); } });
+            });
+            drawPalmButton('Cast', 6, 116, 48, 16, () => {
+              const sid = state.spells[statusSel];
+              if (sid === 'heal' && state.sp >= SPELLS.heal.sp) {
+                state.sp -= SPELLS.heal.sp;
+                state.hp = Math.min(state.maxHp, state.hp + dieroll(2, 8));
+                SFX.spell();
+                render();
+              }
+            });
+          }
+
+          drawPalmButton('Stat', 6, 138, 36, 16, () => { statusTab = 'status'; statusSel = 0; render(); }, statusTab === 'status');
+          drawPalmButton('Inv', 45, 138, 34, 16, () => { statusTab = 'inv'; statusSel = 0; render(); }, statusTab === 'inv');
+          drawPalmButton('Spl', 82, 138, 34, 16, () => { statusTab = 'spells'; statusSel = 0; render(); }, statusTab === 'spells');
+          drawPalmButton('Exit', 119, 138, 35, 16, () => { screen = 'map'; render(); });
+          return;
+        }
+
+        if (screen === 'shop' && shopState) {
+          drawPalmHeader(shopState.name);
+          drawText(`Money: $${state.money}`, 6, 17, pal.ink, 8, true, 148);
+          shopState.items.forEach((itemId, i) => {
+            const tpl = ITEMS[itemId];
+            const sel = i === shopState.sel;
+            if (sel) px(4, 30 + i * 14, 152, 13, pal.ink);
+            const fg = sel ? pal.bg : pal.ink;
+            drawText(tpl.name, 6, 32 + i * 14, fg, 8, false, 112);
+            drawTextRight(`$${tpl.cost}`, 154, 32 + i * 14, fg, 8, false, 34);
+            hitboxes.push({ x: 4, y: 30 + i * 14, w: 152, h: 13, onClick: () => { shopState.sel = i; render(); } });
+          });
+          if (shopState.msg) drawText(shopState.msg, 6, 114, pal.ink, 8, true, 148);
+          drawPalmButton('Buy', 12, 136, 56, 18, () => {
+            const itemId = shopState.items[shopState.sel];
+            const tpl = ITEMS[itemId];
+            if (state.money < tpl.cost) { shopState.msg = 'Short on Cash!'; SFX.miss(); }
+            else if (!addItem(itemId)) { shopState.msg = 'No room!!'; SFX.miss(); }
+            else { state.money -= tpl.cost; shopState.msg = 'Sold!'; SFX.unlock(); }
+            render();
+          });
+          drawPalmButton('Exit', 92, 136, 56, 18, () => { screen = 'map'; render(); });
+          return;
+        }
+
+        if (screen === 'guild') {
+          drawPalmHeader('Mystical Magicks');
+          drawText(`Training Points: ${state.tp}`, 6, 17, pal.ink, 8, true, 148);
+          const opts = [
+            { label: 'HP +5 (1 TP)', fn: () => { if (state.tp >= 1) { state.tp--; state.maxHp += 5; state.hp += 5; guildState.msg = 'Training complete.'; } else guildState.msg = 'Not enough TP!'; } },
+            { label: 'SP +5 (1 TP)', fn: () => { if (state.tp >= 1) { state.tp--; state.maxSp += 5; state.sp += 5; guildState.msg = 'Training complete.'; } else guildState.msg = 'Not enough TP!'; } },
+            { label: 'STR +1 (1 TP)', fn: () => { if (state.tp >= 1) { state.tp--; state.str++; guildState.msg = 'Training complete.'; } else guildState.msg = 'Not enough TP!'; } },
+            { label: 'AGL +1 (1 TP)', fn: () => { if (state.tp >= 1) { state.tp--; state.agl++; guildState.msg = 'Training complete.'; } else guildState.msg = 'Not enough TP!'; } },
+            { label: 'Learn Mist (3 TP)', fn: () => { if (state.tp >= 3 && !state.spells.includes('mist')) { state.tp -= 3; state.spells.push('mist'); guildState.msg = 'You learn the spell.'; } else guildState.msg = 'Need 3 TP / Known!'; } }
+          ];
+          opts.forEach((o, i) => {
+            drawPalmButton(o.label, 12, 30 + i * 17, 136, 15, () => { o.fn(); SFX.click(); render(); });
+          });
+          if (guildState.msg) drawText(guildState.msg, 6, 120, pal.ink, 8, true, 148);
+          drawPalmButton('Exit', 52, 138, 56, 16, () => { screen = 'map'; render(); });
+          return;
+        }
+
+        if (screen === 'menu') {
+          drawPalmHeader('Options / Save');
+          drawPalmButton('Save Game', 20, 24, 120, 18, () => {
+            saveGame();
+            openDialogue('sign', ['Game Saved!']);
+          });
+          drawPalmButton('Restore Game', 20, 46, 120, 18, () => {
+            if (loadGame()) openDialogue('sign', ['Game Restored!']);
+            else openDialogue('sign', ['No saved game found.']);
+          });
+          drawPalmButton('New Game', 20, 68, 120, 18, () => {
+            screen = 'startup';
+            render();
+          });
+          drawPalmButton('About Quest', 20, 90, 120, 18, () => {
+            screen = 'about';
+            render();
+          });
+          drawPalmButton('Resume', 20, 122, 120, 20, () => {
+            screen = 'map';
+            render();
+          }, true);
+        }
+      }
+
+      // =========================================================================
+      // 11. INPUT HANDLING (Stylus Tap, Hardware Buttons, Keyboard)
+      // =========================================================================
+      canvas.addEventListener('pointerdown', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const lx = ((e.clientX - rect.left) / rect.width) * LCD_W;
+        const ly = ((e.clientY - rect.top) / rect.height) * LCD_H;
+
+        for (const hb of hitboxes) {
+          if (lx >= hb.x && lx <= hb.x + hb.w && ly >= hb.y && ly <= hb.y + hb.h) {
+            hb.onClick();
+            return;
+          }
+        }
+
+        if (screen === 'dialogue') { advanceDialogue(); return; }
+        if (screen === 'map') {
+          const dx = lx - 80;
+          const dy = ly - 80;
+          if (Math.abs(dx) < 20 && Math.abs(dy) < 20) interactAhead();
+          else if (Math.abs(dx) > Math.abs(dy)) movePlayer(dx > 0 ? 1 : -1, 0);
+          else movePlayer(0, dy > 0 ? 1 : -1);
+        }
+      });
+
+      function toggleBacklight() {
+        backlightOn = !backlightOn;
+        document.getElementById('lcdWrap').classList.toggle('backlight', backlightOn);
+        document.getElementById('btnPower').classList.toggle('on', backlightOn);
+        SFX.click();
+        render();
+      }
+
+      function toggleAudio() {
+        soundOn = !soundOn;
+        document.getElementById('btnCalc').classList.toggle('muted', !soundOn);
+        if (soundOn) SFX.click();
+      }
+
+      function renderNotesContent() {
+        document.getElementById('casebookTitle').textContent = "Notas — Kyle's Quest & Arkham";
+        document.getElementById('tabNotes').classList.add('active');
+        document.getElementById('tabNotes').setAttribute('aria-selected', 'true');
+        document.getElementById('tabCasebook').classList.remove('active');
+        document.getElementById('tabCasebook').setAttribute('aria-selected', 'false');
+
+        const body = document.getElementById('casebookBody');
+        body.innerHTML = `
+          <div class="notes-links">
+            <div class="note-link-card">
+              <strong>Kyle's Quest</strong>
+              <a href="https://web.archive.org/web/20060315174503/http://www.crimsonfire.com/kq/index.php?page=levels" target="_blank" rel="noopener noreferrer">
+                https://web.archive.org/web/20060315174503/http://www.crimsonfire.com/kq/index.php?page=levels
+              </a>
+            </div>
+            <div class="note-link-card">
+              <strong>Arkham</strong>
+              <a href="http://www.kideternal.com/arkham/" target="_blank" rel="noopener noreferrer">
+                http://www.kideternal.com/arkham/
+              </a>
+            </div>
+            <div class="note-link-card">
+              <strong>PalmDB</strong>
+              <a href="https://palmdb.net/app/kyles-quest-1" target="_blank" rel="noopener noreferrer">
+                https://palmdb.net/app/kyles-quest-1
+              </a>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderCasebookContent() {
+        document.getElementById('casebookTitle').textContent = 'Caderno de Investigação — Arkham, 1926';
+        document.getElementById('tabNotes').classList.remove('active');
+        document.getElementById('tabNotes').setAttribute('aria-selected', 'false');
+        document.getElementById('tabCasebook').classList.add('active');
+        document.getElementById('tabCasebook').setAttribute('aria-selected', 'true');
+
+        const f = state ? state.flags : {};
+        let nextLead = 'Comece um Novo Jogo na Estação de Arkham, fale com o Ardina e apanhe o táxi para casa do Tio Phillip.';
+        if (state) {
+          if (!f.f_uncle_intro) nextLead = 'Fale com o Tio Phillip na casa dele (Pickman St.) para saber o que aconteceu à Tia Margaret.';
+          else if (!f.f_diary1) nextLead = 'Vá à casa da Tia Margaret (esquina NW de Parsonage e Lich, com macieiras) e investigue o interior.';
+          else if (!f.f_uncle_diary1) nextLead = 'Mostre o diário misterioso ao Tio Phillip.';
+          else if (!f.f_martin_diary1) nextLead = 'Visite o Professor Martin na Biblioteca da Universidade Miskatonic (Lich St., lado oeste).';
+          else if (!f.f_autopsy || !f.f_advertiser) nextLead = 'Investigue a autópsia no Hospital de Arkham (Pickman St.) e os arquivos no Arkham Advertiser (College St.).';
+          else if (!f.f_slept) nextLead = 'Durma na cama de hóspedes em casa do Tio Phillip.';
+          else if (!f.f_funeral) nextLead = 'Leia o bilhete na secretária do Tio Phillip e vá ao funeral na Church of Our Lady of Grace (Church St. / Parsonage).';
+          else if (!f.f_crowbar) nextLead = 'Obtenha um Pé-de-Cabra (Crowbar) na Palmer\'s Provisions (Water St.).';
+          else if (!f.f_church_records) nextLead = 'Abra a Church of Our Lord Granter of Secrets (Church St., entre West e Boundary) com o pé-de-cabra e leia os registos.';
+          else if (!f.f_corbitt_dead) nextLead = 'Desça à cave da casa da Tia Margaret, abra a parede com corrente de ar usando o pé-de-cabra e derrote Walter Corbitt.';
+          else if (!f.f_martin_diary2) nextLead = 'Leve o 2.º Diário à casa do Professor Martin (Pickman St., em frente ao Hospital).';
+          else if (!f.f_necronomicon) nextLead = 'Arrombe a janela lateral da Biblioteca Miskatonic à noite com o pé-de-cabra e recupere o Necronomicon.';
+          else if (!f.f_banish_plan) nextLead = 'Entregue o Necronomicon ao Professor Martin em casa dele (Pickman St.) para aprender o ritual de banimento.';
+          else if (!f.f_heart || !f.f_head) nextLead = 'Obtenha o Coração de um Anjo (campa da Tia Margaret no Cemitério) e a Cabeça de um Demónio (fale com a Polícia, interrogue Arlo Knowles no Asilo e escave a campa de Xavier Childe no Cemitério).';
+          else if (!f.f_dark_young_dead) nextLead = 'Encontre o Professor Martin no Arkham Pub (Church St.) com os dois ingredientes e enfrente o culto na floresta a norte do rio Miskatonic.';
+          else nextLead = 'Entre no buraco atrás do altar na floresta para concluir a aventura!';
+        }
+
+        const milestones = [
+          [f.f_uncle_intro, 'Falar com o Tio Phillip (Pickman St.)'],
+          [f.f_diary1, 'Encontrar o 1.º Diário na casa da Tia Margaret (Parsonage & Lich)'],
+          [f.f_martin_diary1, 'Traduzir o diário com o Prof. Martin na Biblioteca Miskatonic'],
+          [f.f_autopsy, 'Ver a autópsia no Hospital de Arkham (Pickman St.)'],
+          [f.f_advertiser, 'Consultar arquivos no Arkham Advertiser (College St.)'],
+          [f.f_funeral, 'Assistir ao funeral na Church of Our Lady of Grace'],
+          [f.f_crowbar, 'Obter o Pé-de-Cabra na Palmer\'s Provisions (Water St.)'],
+          [f.f_church_records, 'Ler os registos da Church of Our Lord Granter of Secrets'],
+          [f.f_corbitt_dead, 'Derrotar Walter Corbitt na cave da Tia Margaret'],
+          [f.f_necronomicon, 'Recuperar o Necronomicon na Biblioteca Miskatonic'],
+          [f.f_heart && f.f_head, 'Obter o Coração de um Anjo e a Cabeça de um Demónio'],
+          [f.f_dark_young_dead, 'Banir a Cria Negra (Dark Young) na floresta a norte']
+        ];
+
+        const body = document.getElementById('casebookBody');
+        body.innerHTML = `
+          <div class="lead-box">
+            <strong>Próxima Pista</strong>
+            <div>${nextLead}</div>
+          </div>
+          <div class="casebook-section">
+            <h3>Progresso da Investigação</h3>
+            <ul class="clue-list">
+              ${milestones.map(([done, label]) => `<li class="${done ? 'done' : ''}">${done ? '✓' : '○'} ${label}</li>`).join('')}
+            </ul>
+          </div>
+          <div class="casebook-section">
+            <h3>Guia Rápido de Ruas (Arkham)</h3>
+            <div class="map-grid-ref">
+              <div><strong>Pickman St. (Norte):</strong> Hospital, Prof. Martin, Tio Phillip, Cemitério</div>
+              <div><strong>College St.:</strong> Arkham Advertiser, Beckett Armas, Ervas, Magicks</div>
+              <div><strong>Lich St.:</strong> Biblioteca Miskatonic, Tia Margaret, Asilo de Arkham</div>
+              <div><strong>Church St.:</strong> Igreja dos Segredos, Arkham Pub, Polícia, Our Lady of Grace</div>
+              <div><strong>Water St. (Sul):</strong> Palmer's Provisions, Estação, Tap &amp; Barrel</div>
+            </div>
+          </div>
+        `;
+      }
+
+      function openNotesWindow() {
+        renderNotesContent();
+        document.getElementById('casebookModal').classList.add('open');
+        SFX.click();
+      }
+
+      // Wire PalmPilot silkscreen & hardware buttons
+      document.getElementById('btnApps').onclick  = () => { if (state && screen !== 'battle') { screen = screen === 'status' ? 'map' : 'status'; SFX.click(); render(); } };
+      document.getElementById('btnMenu').onclick  = () => { if (state && screen !== 'battle') { screen = screen === 'menu' ? 'map' : 'menu'; SFX.click(); render(); } };
+      document.getElementById('btnCalc').onclick  = toggleAudio;
+      document.getElementById('btnFind').onclick  = openNotesWindow;
+      document.getElementById('btnPower').onclick = toggleBacklight;
+      document.getElementById('tabNotes').onclick = () => { renderNotesContent(); SFX.click(); };
+      document.getElementById('tabCasebook').onclick = () => { renderCasebookContent(); SFX.click(); };
+      document.getElementById('closeCasebook').onclick = () => document.getElementById('casebookModal').classList.remove('open');
+      document.getElementById('casebookModal').addEventListener('click', (e) => {
+        if (e.target.id === 'casebookModal') document.getElementById('casebookModal').classList.remove('open');
+      });
+
+      // Bottom 4 round buttons + center scroll rocker
+      document.getElementById('hwDateBook').onclick = () => {
+        if (['status', 'menu', 'shop', 'guild', 'about'].includes(screen)) {
+          screen = state ? 'map' : 'startup';
+          SFX.click();
+          render();
+        } else if (state && screen !== 'battle') {
+          screen = 'status';
+          SFX.click();
+          render();
+        }
+      };
+      document.getElementById('hwAddress').onclick    = () => movePlayer(-1, 0);
+      document.getElementById('hwScrollUp').onclick   = () => movePlayer(0, -1);
+      document.getElementById('hwScrollDown').onclick = () => movePlayer(0, 1);
+      document.getElementById('hwToDo').onclick       = () => movePlayer(1, 0);
+      document.getElementById('hwMemo').onclick       = () => {
+        if (screen === 'dialogue') advanceDialogue();
+        else if (screen === 'map') interactAhead();
+        else if (screen === 'battle' && battle?.mode === 'cmd') battleFight();
+      };
+
+      // Interactive Graffiti Pad (swipe to move, tap to interact/advance)
+      const grafPad = document.getElementById('graffitiPad');
+      let grafStart = null;
+      grafPad.addEventListener('pointerdown', (e) => {
+        grafStart = { x: e.clientX, y: e.clientY };
+        grafPad.setPointerCapture(e.pointerId);
+      });
+      grafPad.addEventListener('pointerup', (e) => {
+        if (!grafStart) return;
+        const dx = e.clientX - grafStart.x;
+        const dy = e.clientY - grafStart.y;
+        grafStart = null;
+        if (Math.hypot(dx, dy) < 14) {
+          if (screen === 'dialogue') advanceDialogue();
+          else if (screen === 'map') interactAhead();
+          else if (screen === 'battle' && battle?.mode === 'cmd') battleFight();
+        } else if (Math.abs(dx) > Math.abs(dy)) {
+          movePlayer(dx > 0 ? 1 : -1, 0);
+        } else {
+          movePlayer(0, dy > 0 ? 1 : -1);
+        }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (document.getElementById('casebookModal').classList.contains('open')) {
+          if (e.key === 'Escape') document.getElementById('casebookModal').classList.remove('open');
+          return;
+        }
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
+        if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') movePlayer(0, -1);
+        else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') movePlayer(0, 1);
+        else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') movePlayer(-1, 0);
+        else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') movePlayer(1, 0);
+        else if (e.key === 'Enter' || e.key === ' ') {
+          if (screen === 'dialogue') advanceDialogue();
+          else if (screen === 'map') interactAhead();
+          else if (screen === 'battle' && battle?.mode === 'cmd') battleFight();
+        }
+        else if (e.key === 'i' || e.key === 'I') {
+          if (state && screen !== 'battle') { screen = screen === 'status' ? 'map' : 'status'; render(); }
+        }
+        else if (e.key === 'm' || e.key === 'M') {
+          if (state && screen !== 'battle') { screen = screen === 'menu' ? 'map' : 'menu'; render(); }
+        }
+        else if (e.key === 'b' || e.key === 'B') toggleBacklight();
+        else if (e.key === 'Escape') {
+          if (['status', 'menu', 'shop', 'guild', 'about'].includes(screen)) {
+            screen = state ? 'map' : 'startup';
+            render();
+          }
+        }
+      });
+
+      // Subtle animation tick for water & black fog
+      setInterval(() => {
+        animTick++;
+        if (screen === 'map') render();
+      }, 650);
+
+      // Boot
+      window.onload = () => render();
+    })();
+  </script>
+</body>
+</html>
