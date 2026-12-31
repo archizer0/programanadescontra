@@ -1,0 +1,1462 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BOEMAN // Estudo Antropométrico Vetorial 1974</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,600;1,300&display=swap" rel="stylesheet">
+    
+    <!-- Three.js e Pós-Processamento para o efeito CRT / Plotter Glow -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+
+    <style>
+        :root {
+            --bg-deep: #02050c;
+            --bg-navy: #061024;
+            --cyan-glow: #38bdf8;
+            --blue-glow: #3b82f6;
+            --line-white: #f0f7ff;
+        }
+
+        * {
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 42%, #07142b 0%, #030813 55%, #010308 100%);
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--line-white);
+        }
+
+        #canvas-container {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* Vinheta e textura subtil de monitor vetorial antigo */
+        .crt-overlay {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 2;
+            background: 
+                radial-gradient(circle at center, transparent 58%, rgba(1, 4, 12, 0.75) 100%),
+                repeating-linear-gradient(0deg, rgba(56, 189, 248, 0.018) 0px, rgba(56, 189, 248, 0.018) 1px, transparent 1px, transparent 3px);
+        }
+
+        /* Estética do Painel Técnico 1974 */
+        .tech-panel {
+            background: rgba(4, 11, 24, 0.82);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(96, 165, 250, 0.28);
+            box-shadow: 0 0 25px rgba(37, 99, 235, 0.15), inset 0 0 15px rgba(59, 130, 246, 0.05);
+        }
+
+        .tech-btn {
+            background: rgba(15, 32, 66, 0.45);
+            border: 1px solid rgba(96, 165, 250, 0.25);
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            text-align: left;
+        }
+
+        .tech-btn:hover {
+            background: rgba(37, 99, 235, 0.28);
+            border-color: rgba(147, 197, 253, 0.75);
+            box-shadow: 0 0 12px rgba(59, 130, 246, 0.35);
+            transform: translateX(2px);
+        }
+
+        .tech-btn.active {
+            background: rgba(59, 130, 246, 0.32);
+            border-color: #93c5fd;
+            box-shadow: 0 0 14px rgba(96, 165, 250, 0.45);
+            color: #ffffff;
+        }
+
+        /* Custom Range Sliders */
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            background: rgba(59, 130, 246, 0.2);
+            height: 4px;
+            border-radius: 2px;
+            outline: none;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 12px;
+            height: 12px;
+            background: #e0f2fe;
+            border: 2px solid #3b82f6;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 8px #60a5fa;
+            transition: transform 0.15s ease;
+        }
+
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.25);
+            background: #ffffff;
+        }
+
+        /* Cantos técnicos de mira */
+        .corner-mark {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            border-color: rgba(147, 197, 253, 0.65);
+            pointer-events: none;
+        }
+
+        /* Scrollbar fina para ecrãs pequenos */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(4, 11, 24, 0.4);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(96, 165, 250, 0.4);
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Contentor 3D -->
+    <div id="canvas-container"></div>
+    <div class="crt-overlay"></div>
+
+    <!-- Cabeçalho Técnico Minimalista (Esquerda Superior) -->
+    <div class="fixed top-4 left-4 z-10 pointer-events-none hidden sm:block">
+        <div class="tech-panel px-4 py-3 rounded relative">
+            <div class="corner-mark top-0 left-0 border-t border-l"></div>
+            <div class="corner-mark top-0 right-0 border-t border-r"></div>
+            <div class="corner-mark bottom-0 left-0 border-b border-l"></div>
+            <div class="corner-mark bottom-0 right-0 border-b border-r"></div>
+            
+            <div class="flex items-center gap-2 text-[10px] tracking-[0.2em] text-sky-400/80 uppercase">
+                <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+                <span>IMPULSE COMPUTER ART // CAT. 1974 // P.41</span>
+            </div>
+            <h1 class="text-sm md:text-base font-semibold tracking-wider text-white mt-0.5 drop-shadow-[0_0_8px_rgba(96,165,250,0.6)]">
+                MODELO ANTROPOMÉTRICO "BOEMAN" (FETTER)
+            </h1>
+            <p class="text-[11px] text-sky-200/70 mt-0.5">
+                Projeção Vetorial Ortogonal-Perspetiva // 18 Articulações Ativas
+            </p>
+        </div>
+    </div>
+
+    <!-- Indicador de Articulador / Hover (Centro Inferior) -->
+    <div class="fixed bottom-4 left-4 right-4 sm:right-auto sm:left-4 z-10 pointer-events-none flex flex-col gap-1.5">
+        <div class="tech-panel px-3.5 py-2 rounded text-[11px] text-sky-100/90 flex items-center gap-3">
+            <div id="status-dot" class="w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]"></div>
+            <div>
+                <span class="text-sky-400/80 uppercase tracking-wider text-[10px] block">Articulação / Interação</span>
+                <span id="joint-readout" class="font-medium text-white">MODO LIVRE — Arraste membros ou rode a câmara</span>
+            </div>
+        </div>
+        <div class="text-[10px] text-sky-300/60 px-1 hidden md:block">
+            [CLIQUE + ARRASTAR NO CORPO] Articular Membro &nbsp;|&nbsp; [ARRASTAR FUNDO] Orbitar 360° &nbsp;|&nbsp; [SCROLL] Zoom
+        </div>
+    </div>
+
+    <!-- Botão Mobile para Mostrar/Esconder Controlos -->
+    <button id="toggle-ui-btn" class="fixed top-4 right-4 z-20 tech-panel px-3 py-1.5 rounded text-xs text-sky-200 hover:text-white flex items-center gap-2 sm:hidden">
+        <span>CONTROLOS</span>
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path>
+        </svg>
+    </button>
+
+    <!-- Painel de Controlo Retro-Técnico (Direita) -->
+    <aside id="control-panel" class="fixed top-14 sm:top-4 right-4 z-10 w-72 max-h-[calc(100vh-2rem)] overflow-y-auto tech-panel rounded p-4 transition-transform duration-300 translate-x-0">
+        <div class="corner-mark top-0 left-0 border-t border-l"></div>
+        <div class="corner-mark top-0 right-0 border-t border-r"></div>
+        <div class="corner-mark bottom-0 left-0 border-b border-l"></div>
+        <div class="corner-mark bottom-0 right-0 border-b border-r"></div>
+
+        <div class="flex items-center justify-between border-b border-sky-500/25 pb-2 mb-3">
+            <span class="text-[11px] font-semibold tracking-widest uppercase text-sky-300">PARÂMETROS DO PLOTTER</span>
+            <span id="fps-counter" class="text-[10px] text-sky-400/70">60 FPS</span>
+        </div>
+
+        <!-- Secção: Presets de Poses (Inspirados na Gravura de 1974) -->
+        <div class="mb-4">
+            <label class="block text-[10px] uppercase tracking-wider text-sky-400/80 mb-1.5">
+                Poses de Estudo (De Pé)
+            </label>
+            <div class="flex flex-col gap-1.5" id="pose-buttons">
+                <button data-pose="standing" class="tech-btn active px-2.5 py-1.5 rounded text-[11px] flex items-center justify-between">
+                    <span>01. De Pé (Padrão Antropométrico)</span>
+                    <span class="text-[9px] text-sky-400">REF</span>
+                </button>
+                <button data-pose="reach1974" class="tech-btn px-2.5 py-1.5 rounded text-[11px] flex items-center justify-between">
+                    <span>02. Alcance Elevado (Gravura 1974)</span>
+                    <span class="text-[9px] text-sky-400">FIG.1</span>
+                </button>
+                <button data-pose="inspect1974" class="tech-btn px-2.5 py-1.5 rounded text-[11px] flex items-center justify-between">
+                    <span>03. Inspeção Manual (Gravura 1974)</span>
+                    <span class="text-[9px] text-sky-400">FIG.3</span>
+                </button>
+                <button data-pose="gesture1974" class="tech-btn px-2.5 py-1.5 rounded text-[11px] flex items-center justify-between">
+                    <span>04. Controlo Bilateral (Gravura 1974)</span>
+                    <span class="text-[9px] text-sky-400">FIG.2</span>
+                </button>
+                <button data-pose="walk" class="tech-btn px-2.5 py-1.5 rounded text-[11px] flex items-center justify-between">
+                    <span>05. Passo Cinético / Dinâmico</span>
+                    <span class="text-[9px] text-sky-400">DIN</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Secção: Regulação Ótica & Geometria -->
+        <div class="space-y-3 border-t border-sky-500/25 pt-3 mb-4">
+            <div>
+                <div class="flex justify-between text-[11px] mb-1">
+                    <span class="text-sky-200/90">Glow Azulado (CRT Bloom)</span>
+                    <span id="val-bloom" class="text-sky-400">1.35</span>
+                </div>
+                <input id="slider-bloom" type="range" min="0" max="2.8" step="0.05" value="1.35">
+            </div>
+
+            <div>
+                <div class="flex justify-between text-[11px] mb-1">
+                    <span class="text-sky-200/90">Transparência Traseira (Plotter)</span>
+                    <span id="val-xray" class="text-sky-400">88%</span>
+                </div>
+                <input id="slider-xray" type="range" min="0.1" max="1.0" step="0.02" value="0.88">
+            </div>
+
+            <div>
+                <div class="flex justify-between text-[11px] mb-1">
+                    <span class="text-sky-200/90">Oclusão Interior (Casco)</span>
+                    <span id="val-occlusion" class="text-sky-400">18%</span>
+                </div>
+                <input id="slider-occlusion" type="range" min="0.0" max="0.95" step="0.05" value="0.18">
+            </div>
+
+            <div>
+                <div class="flex justify-between text-[11px] mb-1">
+                    <span class="text-sky-200/90">Tensão Magnética do Rato</span>
+                    <span id="val-pulse" class="text-sky-400">0.35</span>
+                </div>
+                <input id="slider-pulse" type="range" min="0" max="1.0" step="0.05" value="0.35">
+            </div>
+        </div>
+
+        <!-- Toggles Interativos -->
+        <div class="space-y-2 border-t border-sky-500/25 pt-3 mb-4 text-[11px]">
+            <label class="flex items-center justify-between cursor-pointer py-0.5">
+                <span class="text-sky-200/90">Seguir Cursor (Olhar/Cabeça)</span>
+                <input id="chk-lookat" type="checkbox" checked class="accent-sky-400 w-3.5 h-3.5 cursor-pointer">
+            </label>
+            <label class="flex items-center justify-between cursor-pointer py-0.5">
+                <span class="text-sky-200/90">Respiração & Micro-Oscilação</span>
+                <input id="chk-breathe" type="checkbox" checked class="accent-sky-400 w-3.5 h-3.5 cursor-pointer">
+            </label>
+            <label class="flex items-center justify-between cursor-pointer py-0.5">
+                <span class="text-sky-200/90">Linhas Diagonais de Construção</span>
+                <input id="chk-diagonals" type="checkbox" checked class="accent-sky-400 w-3.5 h-3.5 cursor-pointer">
+            </label>
+            <label class="flex items-center justify-between cursor-pointer py-0.5">
+                <span class="text-sky-200/90">Rotação Orbital Automática</span>
+                <input id="chk-autorotate" type="checkbox" class="accent-sky-400 w-3.5 h-3.5 cursor-pointer">
+            </label>
+        </div>
+
+        <!-- Ações Rápidas -->
+        <div class="grid grid-cols-2 gap-2 pt-1">
+            <button id="btn-reset-pose" class="tech-btn px-2 py-1.5 rounded text-[11px] text-center justify-center font-medium text-sky-200">
+                Repor Pose
+            </button>
+            <button id="btn-reset-cam" class="tech-btn px-2 py-1.5 rounded text-[11px] text-center justify-center font-medium text-sky-200">
+                Centrar Câmara
+            </button>
+        </div>
+    </aside>
+
+    <script>
+        /**
+         * ============================================================================
+         * EXPERIÊNCIA ARTÍSTICA 3D: "BOEMAN" (WILLIAM FETTER / IMPULSE 1974)
+         * Construção procedural anatómica por anéis de secção transversal (lofting),
+         * linhas longitudinais, costuras diagonais e articulação hierárquica interativa.
+         * ============================================================================
+         */
+
+        window.onload = function () {
+            initExperience();
+        };
+
+        function initExperience() {
+            const container = document.getElementById('canvas-container');
+
+            // 1. CENA, CÂMARA E RENDERIZADOR
+            const scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x020611, 0.032);
+
+            const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(0, 1.05, 3.65);
+
+            const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.toneMapping = THREE.ReinhardToneMapping;
+            renderer.setClearColor(0x02050c, 1);
+            container.appendChild(renderer.domElement);
+
+            // Controlo Orbital
+            const orbit = new THREE.OrbitControls(camera, renderer.domElement);
+            orbit.target.set(0, 0.96, 0);
+            orbit.enableDamping = true;
+            orbit.dampingFactor = 0.06;
+            orbit.maxDistance = 8.5;
+            orbit.minDistance = 1.2;
+            orbit.maxPolarAngle = Math.PI * 0.88;
+
+            // 2. PÓS-PROCESSAMENTO (UNREAL BLOOM PARA GLOW AZULADO DE PLOTTER VETORIAL)
+            const renderScene = new THREE.RenderPass(scene, camera);
+            const bloomPass = new THREE.UnrealBloomPass(
+                new THREE.Vector2(window.innerWidth, window.innerHeight),
+                1.35, // Força inicial do Glow
+                0.65, // Raio suave
+                0.12  // Limiar baixo para que o halo azul envolva as linhas brancas
+            );
+
+            const composer = new THREE.EffectComposer(renderer);
+            composer.addPass(renderScene);
+            composer.addPass(bloomPass);
+
+            // 3. MATERIAIS DO WIREFRAME (ESTÉTICA BRANCA FINA + HALO AZULADO)
+            // Material principal: linhas brancas puras com leve tom gelo
+            const primaryLineMat = new THREE.LineBasicMaterial({
+                color: 0xf8fbff,
+                transparent: true,
+                opacity: 0.92,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+
+            // Material secundário (costuras diagonais e subdivisões internas como no desenho de 1974)
+            const secondaryLineMat = new THREE.LineBasicMaterial({
+                color: 0x60a5fa,
+                transparent: true,
+                opacity: 0.42,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+
+            // Material de aura azul (ligeiramente expandido para emitir o glow ciano/azul no Bloom)
+            const blueHaloMat = new THREE.LineBasicMaterial({
+                color: 0x2563eb,
+                transparent: true,
+                opacity: 0.55,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+
+            // Material para destaque quando o rato passa sobre uma articulação
+            const highlightLineMat = new THREE.LineBasicMaterial({
+                color: 0x7dd3fc,
+                transparent: true,
+                opacity: 1.0,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+
+            // Material do casco interior escuro (permite regular entre transparência total tipo plotter ou semi-oclusão)
+            const hullOcclusionMat = new THREE.MeshBasicMaterial({
+                color: 0x020610,
+                transparent: true,
+                opacity: 0.18,
+                polygonOffset: true,
+                polygonOffsetFactor: 1,
+                polygonOffsetUnits: 1
+            });
+
+            // Lista global de geometrias reativas ao cursor e seletores
+            const interactiveParts = [];
+            const pickableMeshes = [];
+            const diagonalLineObjects = [];
+            const deformableGeometries = [];
+
+            // ============================================================================
+            // 4. GERADOR MATEMÁTICO DE SECÇÕES ANATÓMICAS FACETADAS (LOFTED WIREFRAME)
+            // ============================================================================
+            /**
+             * Gera um anel poligonal anatómico com controlo de:
+             * - Largura (rx), Profundidade frontal (rzFront), Profundidade traseira (rzBack)
+             * - Achatamento lateral, quilha sagital (esterno/nariz/canela), chanfro peitoral/ombro
+             */
+            function createAnatomicalRing(slice, numSegs = 16) {
+                const pts = [];
+                const y = slice.y || 0;
+                const rx = slice.rx || 0.1;
+                const rzF = slice.rzFront !== undefined ? slice.rzFront : (slice.rz || 0.1);
+                const rzB = slice.rzBack !== undefined ? slice.rzBack : (slice.rz || 0.1);
+                const cx = slice.cx || 0;
+                const cz = slice.cz || 0;
+                const squareness = slice.square || 0; // 0 = elipse, >0 = bloco prismático (mãos, pés, peito)
+                const chestIndent = slice.chestIndent || 0; // depressão central do esterno / coluna
+                const ridgeF = slice.ridgeFront || 0; // saliência frontal (nariz, queixo, canela)
+
+                for (let i = 0; i < numSegs; i++) {
+                    const theta = (i / numSegs) * Math.PI * 2;
+                    // theta = 0 -> Frente (+Z), PI/2 -> Esquerda (+X), PI -> Costas (-Z)
+                    let sinT = Math.sin(theta);
+                    let cosT = Math.cos(theta);
+
+                    // Efeito de facetamento prismático (superelipse controlada)
+                    if (squareness > 0) {
+                        const p = 1 - squareness * 0.45;
+                        sinT = Math.sign(sinT) * Math.pow(Math.abs(sinT), p);
+                        cosT = Math.sign(cosT) * Math.pow(Math.abs(cosT), p);
+                    }
+
+                    let x = sinT * rx;
+                    let z = (cosT >= 0 ? cosT * rzF : cosT * rzB);
+
+                    // Sulco central do esterno e coluna vertebral (típico do Boeman de Fetter)
+                    if (chestIndent !== 0 && Math.abs(sinT) < 0.38) {
+                        const factor = 1 - (Math.abs(sinT) / 0.38);
+                        if (cosT > 0) z -= chestIndent * factor;
+                        else z += (chestIndent * 0.6) * factor;
+                    }
+
+                    // Crista frontal (nariz, queixo, rótula, crista tibial)
+                    if (ridgeF !== 0 && cosT > 0.55) {
+                        const f = (cosT - 0.55) / 0.45;
+                        z += ridgeF * Math.pow(f, 1.4);
+                    }
+
+                    pts.push(new THREE.Vector3(x + cx, y, z + cz));
+                }
+                return pts;
+            }
+
+            /**
+             * Constrói um membro ou segmento corporal a partir de fatias transversais:
+             * Cria:
+             * 1. Linhas principais (anéis de secção + meridianos longitudinais)
+             * 2. Linhas diagonais de triangulação técnica (como no catálogo de 1974)
+             * 3. Halo azulado exterior para o efeito luminoso
+             * 4. Malha invisível/semi-oclusiva para picking com o rato e controlo de profundidade
+             */
+            function buildLoftedPart(name, labelPT, slices, numSegs = 16, options = {}) {
+                const group = new THREE.Group();
+                group.name = name;
+
+                const rings = slices.map(s => createAnatomicalRing(s, numSegs));
+                const primaryPositions = [];
+                const diagPositions = [];
+                const meshVertices = [];
+                const meshIndices = [];
+
+                // 1. Anéis horizontais (Secções transversais)
+                for (let r = 0; r < rings.length; r++) {
+                    const ring = rings[r];
+                    for (let i = 0; i < numSegs; i++) {
+                        const p1 = ring[i];
+                        const p2 = ring[(i + 1) % numSegs];
+                        primaryPositions.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
+                    }
+                }
+
+                // 2. Linhas longitudinais (Meridianos estruturais) + Diagonais de construção
+                const longStep = options.longStep || 1;
+                for (let r = 0; r < rings.length - 1; r++) {
+                    const ringA = rings[r];
+                    const ringB = rings[r + 1];
+
+                    for (let i = 0; i < numSegs; i++) {
+                        const nextI = (i + 1) % numSegs;
+                        const pA1 = ringA[i];
+                        const pA2 = ringA[nextI];
+                        const pB1 = ringB[i];
+                        const pB2 = ringB[nextI];
+
+                        if (i % longStep === 0) {
+                            primaryPositions.push(pA1.x, pA1.y, pA1.z, pB1.x, pB1.y, pB1.z);
+                        } else {
+                            diagPositions.push(pA1.x, pA1.y, pA1.z, pB1.x, pB1.y, pB1.z);
+                        }
+
+                        // Linhas diagonais de facetamento (simétricas face à linha sagital)
+                        if (options.diagonals !== false && (i + r) % 2 === 0) {
+                            if (i < numSegs / 2) {
+                                diagPositions.push(pA1.x, pA1.y, pA1.z, pB2.x, pB2.y, pB2.z);
+                            } else {
+                                diagPositions.push(pA2.x, pA2.y, pA2.z, pB1.x, pB1.y, pB1.z);
+                            }
+                        }
+                    }
+                }
+
+                // 3. Linhas de detalhe anatómico extra (ex.: clavículas, arcada peitoral, traços faciais)
+                if (options.customLines) {
+                    for (let k = 0; k < options.customLines.length; k += 2) {
+                        const a = options.customLines[k];
+                        const b = options.customLines[k + 1];
+                        primaryPositions.push(a[0], a[1], a[2], b[0], b[1], b[2]);
+                    }
+                }
+
+                // 4. Fecho das extremidades (Topo/Base) se especificado
+                if (options.capTop) {
+                    const topRing = rings[rings.length - 1];
+                    const topCenter = new THREE.Vector3();
+                    topRing.forEach(p => topCenter.add(p));
+                    topCenter.divideScalar(numSegs);
+                    for (let i = 0; i < numSegs; i += 2) {
+                        primaryPositions.push(
+                            topRing[i].x, topRing[i].y, topRing[i].z,
+                            topCenter.x, topCenter.y, topCenter.z
+                        );
+                    }
+                }
+                if (options.capBottom) {
+                    const botRing = rings[0];
+                    const botCenter = new THREE.Vector3();
+                    botRing.forEach(p => botCenter.add(p));
+                    botCenter.divideScalar(numSegs);
+                    for (let i = 0; i < numSegs; i += 2) {
+                        primaryPositions.push(
+                            botRing[i].x, botRing[i].y, botRing[i].z,
+                            botCenter.x, botCenter.y, botCenter.z
+                        );
+                    }
+                }
+
+                // Construir BufferGeometry das linhas principais
+                const primaryGeo = new THREE.BufferGeometry();
+                const primArray = new Float32Array(primaryPositions);
+                primaryGeo.setAttribute('position', new THREE.BufferAttribute(primArray, 3));
+                primaryGeo.userData.basePositions = new Float32Array(primArray);
+                deformableGeometries.push(primaryGeo);
+
+                const primaryLines = new THREE.LineSegments(primaryGeo, primaryLineMat);
+                group.add(primaryLines);
+
+                // Halo azulado ligeiramente escalado para dar aquele brilho ciano envolvente
+                const haloLines = new THREE.LineSegments(primaryGeo, blueHaloMat);
+                haloLines.scale.set(1.012, 1.004, 1.012);
+                group.add(haloLines);
+
+                // Construir BufferGeometry das linhas diagonais/secundárias
+                let diagLines = null;
+                if (diagPositions.length > 0) {
+                    const diagGeo = new THREE.BufferGeometry();
+                    const diagArray = new Float32Array(diagPositions);
+                    diagGeo.setAttribute('position', new THREE.BufferAttribute(diagArray, 3));
+                    diagGeo.userData.basePositions = new Float32Array(diagArray);
+                    deformableGeometries.push(diagGeo);
+
+                    diagLines = new THREE.LineSegments(diagGeo, secondaryLineMat);
+                    group.add(diagLines);
+                    diagonalLineObjects.push(diagLines);
+                }
+
+                // Construir malha poligonal interna para Raycasting (clique/arrasto) e Oclusão subtil
+                for (let r = 0; r < rings.length; r++) {
+                    for (let i = 0; i < numSegs; i++) {
+                        const p = rings[r][i];
+                        meshVertices.push(p.x, p.y, p.z);
+                    }
+                }
+                for (let r = 0; r < rings.length - 1; r++) {
+                    for (let i = 0; i < numSegs; i++) {
+                        const nextI = (i + 1) % numSegs;
+                        const a = r * numSegs + i;
+                        const b = r * numSegs + nextI;
+                        const c = (r + 1) * numSegs + nextI;
+                        const d = (r + 1) * numSegs + i;
+                        meshIndices.push(a, b, d, b, c, d);
+                    }
+                }
+
+                const hullGeo = new THREE.BufferGeometry();
+                hullGeo.setAttribute('position', new THREE.Float32BufferAttribute(meshVertices, 3));
+                hullGeo.setIndex(meshIndices);
+                hullGeo.computeVertexNormals();
+
+                const hullMesh = new THREE.Mesh(hullGeo, hullOcclusionMat);
+                hullMesh.userData.partGroup = group;
+                hullMesh.userData.partName = name;
+                hullMesh.userData.labelPT = labelPT;
+                hullMesh.userData.primaryLines = primaryLines;
+                group.add(hullMesh);
+
+                pickableMeshes.push(hullMesh);
+                interactiveParts.push({
+                    name,
+                    labelPT,
+                    group,
+                    primaryLines,
+                    haloLines,
+                    diagLines
+                });
+
+                return group;
+            }
+
+            // ============================================================================
+            // 5. CONSTRUÇÃO DO HUMANO ARTICULADO "BOEMAN 1974" (EM POSTURA DE PÉ)
+            // ============================================================================
+            const humanRoot = new THREE.Group();
+            scene.add(humanRoot);
+
+            // Dicionário de todas as juntas para cinemática e poses
+            const joints = {};
+
+            // --- PÉLVIS / ANCA (Raiz Anatómica a Y = 0.94m) ---
+            const pelvisJoint = new THREE.Group();
+            pelvisJoint.position.set(0, 0.94, 0);
+            humanRoot.add(pelvisJoint);
+            joints.pelvis = pelvisJoint;
+
+            const pelvisLines = [
+                // Cristas ilíacas e triângulo púbico / inguinal característico do modelo de Fetter
+                [-0.145, 0.08, 0.05], [0.0, -0.06, 0.105],
+                [0.145, 0.08, 0.05], [0.0, -0.06, 0.105],
+                [-0.155, 0.02, 0.08], [0.155, 0.02, 0.08],
+                [0.0, 0.10, 0.095], [0.0, -0.08, 0.09]
+            ];
+            const pelvisMesh = buildLoftedPart('pelvis', 'Pélvis / Bacia Antropométrica', [
+                { y: -0.08, rx: 0.135, rzFront: 0.092, rzBack: 0.105, square: 0.3 },
+                { y: -0.02, rx: 0.162, rzFront: 0.105, rzBack: 0.122, square: 0.25, chestIndent: 0.015 },
+                { y: 0.05,  rx: 0.155, rzFront: 0.102, rzBack: 0.112, square: 0.2 },
+                { y: 0.10,  rx: 0.138, rzFront: 0.095, rzBack: 0.098, square: 0.2, chestIndent: 0.01 }
+            ], 16, { customLines: pelvisLines });
+            pelvisJoint.add(pelvisMesh);
+
+            // --- TRONCO INFERIOR E CAIXA TORÁCICA (Articulado na Cintura) ---
+            const spineJoint = new THREE.Group();
+            spineJoint.position.set(0, 0.10, 0);
+            pelvisJoint.add(spineJoint);
+            joints.spine = spineJoint;
+
+            // Linhas anatómicas dos peitorais, clavículas e arcada costal (fiel à gravura de 1974)
+            const torsoDetailLines = [
+                // Placas peitorais inferiores e esterno
+                [-0.165, 0.23, 0.112], [-0.015, 0.22, 0.126],
+                [0.165, 0.23, 0.112],  [0.015, 0.22, 0.126],
+                [-0.165, 0.23, 0.112], [-0.195, 0.34, 0.065],
+                [0.165, 0.23, 0.112],  [0.195, 0.34, 0.065],
+                // Clavículas em V aberto até ao acrómio
+                [0.0, 0.37, 0.112], [-0.195, 0.39, 0.035],
+                [0.0, 0.37, 0.112], [0.195, 0.39, 0.035],
+                // Arcada costal / abdómen facetado
+                [-0.015, 0.22, 0.126], [-0.095, 0.11, 0.112],
+                [0.015, 0.22, 0.126],  [0.095, 0.11, 0.112],
+                [-0.095, 0.11, 0.112], [-0.065, 0.0, 0.098],
+                [0.095, 0.11, 0.112],  [0.065, 0.0, 0.098],
+                // Trapézio superior
+                [-0.065, 0.43, -0.02], [-0.195, 0.39, 0.01],
+                [0.065, 0.43, -0.02],  [0.195, 0.39, 0.01],
+                // Omoplatas nas costas
+                [-0.03, 0.24, -0.118], [-0.15, 0.34, -0.095],
+                [0.03, 0.24, -0.118],  [0.15, 0.34, -0.095]
+            ];
+
+            const torsoMesh = buildLoftedPart('torso', 'Caixa Torácica & Tronco', [
+                { y: 0.00, rx: 0.138, rzFront: 0.095, rzBack: 0.098, square: 0.2, chestIndent: 0.012 },
+                { y: 0.09, rx: 0.148, rzFront: 0.108, rzBack: 0.105, square: 0.25, chestIndent: 0.018 },
+                { y: 0.19, rx: 0.172, rzFront: 0.124, rzBack: 0.118, square: 0.35, chestIndent: 0.026 },
+                { y: 0.29, rx: 0.192, rzFront: 0.132, rzBack: 0.122, square: 0.42, chestIndent: 0.030 },
+                { y: 0.38, rx: 0.208, rzFront: 0.110, rzBack: 0.108, square: 0.48, chestIndent: 0.018 },
+                { y: 0.43, rx: 0.082, rzFront: 0.068, rzBack: 0.068, square: 0.15 }
+            ], 16, { customLines: torsoDetailLines });
+            spineJoint.add(torsoMesh);
+
+            // --- PESCOÇO E CABEÇA (Fiel ao rosto facetado de 1974) ---
+            const neckJoint = new THREE.Group();
+            neckJoint.position.set(0, 0.42, 0);
+            spineJoint.add(neckJoint);
+            joints.neck = neckJoint;
+
+            // Linhas dos músculos esternocleidomastoideus e retângulo laríngeo da gravura original
+            const neckCustomLines = [
+                [-0.055, 0.09, -0.01], [-0.018, 0.0, 0.062],
+                [0.055, 0.09, -0.01],  [0.018, 0.0, 0.062],
+                // Pequeno escudo/retângulo da garganta visível nas 4 figuras da página 41
+                [-0.016, 0.025, 0.063], [0.016, 0.025, 0.063],
+                [-0.016, 0.065, 0.064], [0.016, 0.065, 0.064],
+                [-0.016, 0.025, 0.063], [-0.016, 0.065, 0.064],
+                [0.016, 0.025, 0.063],  [0.016, 0.065, 0.064]
+            ];
+
+            const neckMesh = buildLoftedPart('neck', 'Pescoço Cervical', [
+                { y: 0.00, rx: 0.068, rzFront: 0.062, rzBack: 0.064, cz: 0.005 },
+                { y: 0.05, rx: 0.058, rzFront: 0.056, rzBack: 0.058, cz: 0.010 },
+                { y: 0.09, rx: 0.060, rzFront: 0.058, rzBack: 0.060, cz: 0.012 }
+            ], 12, { customLines: neckCustomLines, diagonals: false });
+            neckJoint.add(neckMesh);
+
+            const headJoint = new THREE.Group();
+            headJoint.position.set(0, 0.085, 0.01);
+            neckJoint.add(headJoint);
+            joints.head = headJoint;
+
+            // Traços faciais geométricos do Boeman (olhos losangulares, pirâmide nasal, boca, maxilar e orelhas)
+            const headFacialLines = [
+                // Arcada supraciliar (sobrancelhas contínuas até às têmporas)
+                [-0.072, 0.118, 0.065], [-0.032, 0.126, 0.105],
+                [-0.032, 0.126, 0.105], [0.0, 0.118, 0.112],
+                [0.0, 0.118, 0.112],    [0.032, 0.126, 0.105],
+                [0.032, 0.126, 0.105],  [0.072, 0.118, 0.065],
+
+                // Olho Esquerdo (polígono de 4 lados)
+                [-0.052, 0.106, 0.092], [-0.034, 0.113, 0.103],
+                [-0.034, 0.113, 0.103], [-0.016, 0.106, 0.105],
+                [-0.016, 0.106, 0.105], [-0.034, 0.099, 0.101],
+                [-0.034, 0.099, 0.101], [-0.052, 0.106, 0.092],
+
+                // Olho Direito
+                [0.052, 0.106, 0.092], [0.034, 0.113, 0.103],
+                [0.034, 0.113, 0.103], [0.016, 0.106, 0.105],
+                [0.016, 0.106, 0.105], [0.034, 0.099, 0.101],
+                [0.034, 0.099, 0.101], [0.052, 0.106, 0.092],
+
+                // Pirâmide Nasal saliente
+                [0.0, 0.118, 0.112],   [0.0, 0.068, 0.134],
+                [-0.016, 0.106, 0.105],[-0.018, 0.064, 0.114],
+                [0.016, 0.106, 0.105], [0.018, 0.064, 0.114],
+                [-0.018, 0.064, 0.114],[0.0, 0.068, 0.134],
+                [0.018, 0.064, 0.114], [0.0, 0.068, 0.134],
+                [-0.018, 0.064, 0.114],[0.0, 0.058, 0.118],
+                [0.018, 0.064, 0.114], [0.0, 0.058, 0.118],
+
+                // Maçãs do rosto e linhas nasolabiais (muito visíveis na gravura de 1974)
+                [-0.068, 0.085, 0.075], [-0.028, 0.038, 0.106],
+                [0.068, 0.085, 0.075],  [0.028, 0.038, 0.106],
+                [-0.018, 0.064, 0.114], [-0.028, 0.038, 0.106],
+                [0.018, 0.064, 0.114],  [0.028, 0.038, 0.106],
+
+                // Lábios facetados
+                [-0.028, 0.038, 0.106], [0.0, 0.043, 0.116],
+                [0.028, 0.038, 0.106],  [0.0, 0.043, 0.116],
+                [-0.028, 0.038, 0.106], [0.028, 0.038, 0.106],
+                [-0.028, 0.038, 0.106], [0.0, 0.029, 0.112],
+                [0.028, 0.038, 0.106],  [0.0, 0.029, 0.112],
+
+                // Linha mandibular marcada desde a orelha até ao queixo
+                [-0.082, 0.075, -0.005], [-0.062, 0.022, 0.045],
+                [-0.062, 0.022, 0.045],  [-0.022, -0.005, 0.098],
+                [0.082, 0.075, -0.005],  [0.062, 0.022, 0.045],
+                [0.062, 0.022, 0.045],   [0.022, -0.005, 0.098],
+
+                // Orelha Esquerda e Direita em wireframe geométrico
+                [-0.082, 0.112, -0.005], [-0.094, 0.118, -0.018],
+                [-0.094, 0.118, -0.018], [-0.092, 0.068, -0.022],
+                [-0.092, 0.068, -0.022], [-0.080, 0.062, -0.005],
+                [0.082, 0.112, -0.005],  [0.094, 0.118, -0.018],
+                [0.094, 0.118, -0.018],  [0.092, 0.068, -0.022],
+                [0.092, 0.068, -0.022],  [0.080, 0.062, -0.005]
+            ];
+
+            const headMesh = buildLoftedPart('head', 'Crânio & Face Antropométrica', [
+                { y: -0.005, rx: 0.034, rzFront: 0.095, rzBack: 0.045, cz: 0.005, ridgeFront: 0.012 }, // Queixo
+                { y: 0.032,  rx: 0.064, rzFront: 0.098, rzBack: 0.075, cz: 0.002, ridgeFront: 0.014 }, // Maxilar/Boca
+                { y: 0.072,  rx: 0.078, rzFront: 0.102, rzBack: 0.095, cz: 0.000, ridgeFront: 0.022 }, // Maçãs do rosto / Nariz
+                { y: 0.112,  rx: 0.082, rzFront: 0.104, rzBack: 0.106, cz: -0.004, ridgeFront: 0.008 }, // Órbitas / Sobrancelhas
+                { y: 0.158,  rx: 0.080, rzFront: 0.098, rzBack: 0.108, cz: -0.008 }, // Testa
+                { y: 0.198,  rx: 0.062, rzFront: 0.075, rzBack: 0.086, cz: -0.010 }, // Calote craniana
+                { y: 0.220,  rx: 0.025, rzFront: 0.030, rzBack: 0.035, cz: -0.010 }  // Topo do crânio
+            ], 16, { customLines: headFacialLines, capTop: true, diagonals: false });
+            headJoint.add(headMesh);
+
+            // --- FUNÇÃO CONSTRUTORA DE BRAÇO E MÃO PRISMÁTICA (ESQUERDA E DIREITA) ---
+            function createArmAssembly(side) {
+                const s = side === 'L' ? 1 : -1;
+                const sideName = side === 'L' ? 'Esquerdo' : 'Direito';
+                const sideFem = side === 'L' ? 'Esquerda' : 'Direita';
+
+                // 1. Ombro / Deltoide
+                const shoulderJoint = new THREE.Group();
+                shoulderJoint.position.set(s * 0.205, 0.365, 0.0);
+                spineJoint.add(shoulderJoint);
+                joints['shoulder' + side] = shoulderJoint;
+
+                // Linhas de costura do deltoide com o peito
+                const deltoidLines = [
+                    [0, 0.03, 0], [s * 0.045, -0.06, 0.052],
+                    [0, 0.03, 0], [s * 0.045, -0.06, -0.052],
+                    [-s * 0.03, 0.02, 0.04], [s * 0.04, -0.14, 0.045]
+                ];
+
+                const upperArmMesh = buildLoftedPart('upperArm' + side, 'Braço & Deltoide ' + sideName, [
+                    { y: 0.03,  rx: 0.048, rzFront: 0.052, rzBack: 0.052, cx: -s * 0.01 },
+                    { y: -0.03, rx: 0.062, rzFront: 0.060, rzBack: 0.060, cx: s * 0.01, square: 0.25 },
+                    { y: -0.11, rx: 0.052, rzFront: 0.052, rzBack: 0.052, cx: s * 0.015 },
+                    { y: -0.20, rx: 0.046, rzFront: 0.046, rzBack: 0.048, cx: s * 0.015 },
+                    { y: -0.27, rx: 0.048, rzFront: 0.042, rzBack: 0.046, cx: s * 0.015, square: 0.35 }
+                ], 12, { customLines: deltoidLines });
+                shoulderJoint.add(upperArmMesh);
+
+                // 2. Cotovelo e Antebraço
+                const elbowJoint = new THREE.Group();
+                elbowJoint.position.set(s * 0.015, -0.27, 0);
+                shoulderJoint.add(elbowJoint);
+                joints['elbow' + side] = elbowJoint;
+
+                const forearmMesh = buildLoftedPart('forearm' + side, 'Antebraço ' + sideName, [
+                    { y: 0.00,  rx: 0.046, rzFront: 0.042, rzBack: 0.045, square: 0.3 },
+                    { y: -0.06, rx: 0.048, rzFront: 0.045, rzBack: 0.045, square: 0.2 },
+                    { y: -0.15, rx: 0.038, rzFront: 0.036, rzBack: 0.036, square: 0.3 },
+                    { y: -0.24, rx: 0.035, rzFront: 0.025, rzBack: 0.026, square: 0.55 }
+                ], 12);
+                elbowJoint.add(forearmMesh);
+
+                // 3. Pulso e Mão em Bloco Prismático (Idêntica à mão ergonómica da página 41)
+                const wristJoint = new THREE.Group();
+                wristJoint.position.set(0, -0.24, 0);
+                elbowJoint.add(wristJoint);
+                joints['wrist' + side] = wristJoint;
+
+                // Polegar prismático articulado lateralmente nas linhas da mão
+                const thumbLines = [
+                    [s * 0.025, -0.02, 0.018],  [s * 0.056, -0.055, 0.042],
+                    [s * 0.025, -0.045, 0.022], [s * 0.056, -0.055, 0.042],
+                    [s * 0.056, -0.055, 0.042], [s * 0.048, -0.095, 0.052],
+                    [s * 0.028, -0.065, 0.025], [s * 0.048, -0.095, 0.052],
+                    // Linhas de dobra da palma e bloco de dedos (como na gravura)
+                    [-s * 0.038, -0.085, 0.016], [s * 0.038, -0.085, 0.016],
+                    [-s * 0.035, -0.135, 0.028], [s * 0.035, -0.135, 0.028],
+                    [0, -0.085, 0.016], [0, -0.165, 0.018]
+                ];
+
+                const handMesh = buildLoftedPart('hand' + side, 'Mão Articulada ' + sideFem, [
+                    { y: 0.00,   rx: 0.034, rzFront: 0.022, rzBack: 0.022, square: 0.75 },
+                    { y: -0.045, rx: 0.044, rzFront: 0.024, rzBack: 0.022, square: 0.85 },
+                    { y: -0.090, rx: 0.042, rzFront: 0.022, rzBack: 0.020, square: 0.88 },
+                    { y: -0.135, rx: 0.038, rzFront: 0.020, rzBack: 0.016, cz: 0.012, square: 0.90 },
+                    { y: -0.168, rx: 0.032, rzFront: 0.014, rzBack: 0.014, cz: 0.018, square: 0.92 }
+                ], 12, { customLines: thumbLines, capBottom: true, diagonals: false });
+                wristJoint.add(handMesh);
+            }
+
+            createArmAssembly('L');
+            createArmAssembly('R');
+
+            // --- FUNÇÃO CONSTRUTORA DE PERNA E PÉ (DE PÉ, ASSENTE NO PLANO Y = 0) ---
+            function createLegAssembly(side) {
+                const s = side === 'L' ? 1 : -1;
+                const sideName = side === 'L' ? 'Esquerda' : 'Direita';
+                const sideMasc = side === 'L' ? 'Esquerdo' : 'Direito';
+
+                // 1. Anca / Coxa (Comprimento 0.43m)
+                const hipJoint = new THREE.Group();
+                hipJoint.position.set(s * 0.092, -0.04, 0.0);
+                pelvisJoint.add(hipJoint);
+                joints['hip' + side] = hipJoint;
+
+                const thighCustomLines = [
+                    // Costura do quadricípite e linha sartória típica do diagrama de Fetter
+                    [-s * 0.04, 0.0, 0.075], [0, -0.38, 0.068],
+                    [s * 0.06, -0.04, 0.055], [0, -0.38, 0.068]
+                ];
+
+                const thighMesh = buildLoftedPart('thigh' + side, 'Coxa ' + sideName, [
+                    { y: 0.02,  rx: 0.082, rzFront: 0.084, rzBack: 0.092, cx: s * 0.005, square: 0.15 },
+                    { y: -0.08, rx: 0.086, rzFront: 0.088, rzBack: 0.094, square: 0.15 },
+                    { y: -0.20, rx: 0.076, rzFront: 0.078, rzBack: 0.080, square: 0.2 },
+                    { y: -0.33, rx: 0.062, rzFront: 0.064, rzBack: 0.064, square: 0.25 },
+                    { y: -0.42, rx: 0.056, rzFront: 0.058, rzBack: 0.056, square: 0.4, ridgeFront: 0.008 }
+                ], 14, { customLines: thighCustomLines });
+                hipJoint.add(thighMesh);
+
+                // 2. Joelho e Canela/Gémeos (Comprimento 0.41m)
+                const kneeJoint = new THREE.Group();
+                kneeJoint.position.set(0, -0.42, 0);
+                hipJoint.add(kneeJoint);
+                joints['knee' + side] = kneeJoint;
+
+                // Losango da rótula / patela
+                const kneeLines = [
+                    [-0.028, 0.0, 0.062], [0.0, 0.028, 0.066],
+                    [0.028, 0.0, 0.062],  [0.0, 0.028, 0.066],
+                    [-0.028, 0.0, 0.062], [0.0, -0.032, 0.064],
+                    [0.028, 0.0, 0.062],  [0.0, -0.032, 0.064]
+                ];
+
+                const calfMesh = buildLoftedPart('calf' + side, 'Canela & Gémeo ' + sideMasc, [
+                    { y: 0.00,  rx: 0.055, rzFront: 0.058, rzBack: 0.055, square: 0.35, ridgeFront: 0.008 },
+                    { y: -0.09, rx: 0.060, rzFront: 0.052, rzBack: 0.074, cz: -0.008, ridgeFront: 0.012 }, // Gémeo
+                    { y: -0.20, rx: 0.050, rzFront: 0.048, rzBack: 0.058, cz: -0.004, ridgeFront: 0.012 }, // Crista tibial
+                    { y: -0.32, rx: 0.040, rzFront: 0.042, rzBack: 0.044, ridgeFront: 0.008 },
+                    { y: -0.41, rx: 0.042, rzFront: 0.042, rzBack: 0.045, square: 0.45 } // Maléolos do tornozelo
+                ], 14, { customLines: kneeLines });
+                kneeJoint.add(calfMesh);
+
+                // 3. Tornozelo e Pé Poligonal Facetado (Assente em Y = -0.07 -> Total 0.94m)
+                const ankleJoint = new THREE.Group();
+                ankleJoint.position.set(0, -0.41, 0);
+                kneeJoint.add(ankleJoint);
+                joints['ankle' + side] = ankleJoint;
+
+                const footLines = [
+                    // Linhas dos dedos e dorso do pé como no desenho sentado de 1974
+                    [-0.042, -0.068, 0.165], [0.042, -0.068, 0.165],
+                    [-0.018, -0.01, 0.045],  [-0.018, -0.068, 0.168],
+                    [0.018, -0.01, 0.045],   [0.018, -0.068, 0.168]
+                ];
+
+                const footMesh = buildLoftedPart('foot' + side, 'Pé Antropométrico ' + sideMasc, [
+                    { y: 0.00,   rx: 0.038, rzFront: 0.042, rzBack: 0.045, cz: 0.00, square: 0.4 },
+                    { y: -0.035, rx: 0.044, rzFront: 0.085, rzBack: 0.055, cz: 0.025, square: 0.65 },
+                    { y: -0.068, rx: 0.048, rzFront: 0.135, rzBack: 0.055, cz: 0.042, square: 0.85 }
+                ], 12, { customLines: footLines, capBottom: true, diagonals: false });
+                ankleJoint.add(footMesh);
+            }
+
+            createLegAssembly('L');
+            createLegAssembly('R');
+
+            // ============================================================================
+            // 6. GRELHA POLAR E EIXOS DE CALIBRAÇÃO NO SOLO (Y = 0)
+            // ============================================================================
+            function createTechnicalFloor() {
+                const floorGroup = new THREE.Group();
+                const gridPositions = [];
+
+                // Anéis concêntricos de medição
+                const radii = [0.45, 0.9, 1.45, 2.2];
+                const segs = 64;
+                radii.forEach((r, idx) => {
+                    for (let i = 0; i < segs; i++) {
+                        // Tracejado no anel externo
+                        if (idx === 3 && i % 2 === 1) continue;
+                        const a1 = (i / segs) * Math.PI * 2;
+                        const a2 = ((i + 1) / segs) * Math.PI * 2;
+                        gridPositions.push(
+                            Math.cos(a1) * r, 0, Math.sin(a1) * r,
+                            Math.cos(a2) * r, 0, Math.sin(a2) * r
+                        );
+                    }
+                });
+
+                // Eixos ortogonais e diagonais de referência antropométrica
+                for (let i = 0; i < 8; i++) {
+                    const ang = (i / 8) * Math.PI;
+                    const r = i % 2 === 0 ? 2.4 : 1.45;
+                    gridPositions.push(
+                        -Math.cos(ang) * r, 0, -Math.sin(ang) * r,
+                        Math.cos(ang) * r, 0, Math.sin(ang) * r
+                    );
+                }
+
+                // Pequenas marcas de escala no eixo X e Z
+                for (let d = -2.0; d <= 2.0; d += 0.2) {
+                    if (Math.abs(d) < 0.05) continue;
+                    gridPositions.push(d, 0, -0.03, d, 0, 0.03);
+                    gridPositions.push(-0.03, 0, d, 0.03, 0, d);
+                }
+
+                const gridGeo = new THREE.BufferGeometry();
+                gridGeo.setAttribute('position', new THREE.Float32BufferAttribute(gridPositions, 3));
+                const gridMat = new THREE.LineBasicMaterial({
+                    color: 0x3b82f6,
+                    transparent: true,
+                    opacity: 0.22,
+                    blending: THREE.AdditiveBlending
+                });
+                floorGroup.add(new THREE.LineSegments(gridGeo, gridMat));
+                scene.add(floorGroup);
+            }
+            createTechnicalFloor();
+
+            // ============================================================================
+            // 7. SISTEMA DE POSES (INCLUINDO AS POSES DE 1974 ADAPTADAS DE PÉ)
+            // ============================================================================
+            const POSES = {
+                // 01. De Pé (Postura Antropométrica Natural)
+                standing: {
+                    pelvis:    { rot: [0.0, 0.0, 0.0], posY: 0.94 },
+                    spine:     { rot: [0.0, 0.0, 0.0] },
+                    neck:      { rot: [0.0, 0.0, 0.0] },
+                    head:      { rot: [0.02, 0.0, 0.0] },
+                    shoulderL: { rot: [0.04, 0.0, 0.14] },
+                    elbowL:    { rot: [-0.22, 0.0, 0.0] },
+                    wristL:    { rot: [0.0, -0.15, -0.08] },
+                    shoulderR: { rot: [0.04, 0.0, -0.14] },
+                    elbowR:    { rot: [-0.22, 0.0, 0.0] },
+                    wristR:    { rot: [0.0, 0.15, 0.08] },
+                    hipL:      { rot: [-0.02, 0.04, 0.025] },
+                    kneeL:     { rot: [0.04, 0.0, 0.0] },
+                    ankleL:    { rot: [-0.02, 0.0, -0.025] },
+                    hipR:      { rot: [-0.02, -0.04, -0.025] },
+                    kneeR:     { rot: [0.04, 0.0, 0.0] },
+                    ankleR:    { rot: [-0.02, 0.0, 0.025] }
+                },
+
+                // 02. Alcance Elevado (Pose icónica superior esquerda da página 41, mas de pé)
+                reach1974: {
+                    pelvis:    { rot: [0.0, -0.12, 0.0], posY: 0.94 },
+                    spine:     { rot: [-0.05, 0.10, -0.04] },
+                    neck:      { rot: [-0.12, 0.18, 0.0] },
+                    head:      { rot: [-0.22, 0.25, -0.05] },
+                    shoulderL: { rot: [-1.45, 0.22, 0.42] }, // Braço esquerdo erguido em estudo de alcance
+                    elbowL:    { rot: [-0.58, 0.15, 0.0] },
+                    wristL:    { rot: [-0.25, -0.35, 0.20] },
+                    shoulderR: { rot: [0.18, -0.10, -0.18] }, // Braço direito fletido junto à anca como na gravura
+                    elbowR:    { rot: [-1.32, -0.25, 0.0] },
+                    wristR:    { rot: [0.15, 0.40, 0.15] },
+                    hipL:      { rot: [-0.05, 0.06, 0.04] },
+                    kneeL:     { rot: [0.08, 0.0, 0.0] },
+                    ankleL:    { rot: [-0.03, 0.0, -0.04] },
+                    hipR:      { rot: [0.03, -0.08, -0.03] },
+                    kneeR:     { rot: [0.03, 0.0, 0.0] },
+                    ankleR:    { rot: [-0.06, 0.0, 0.03] }
+                },
+
+                // 03. Inspeção Manual (Figuras inferiores da página 41: mão erguida ao nível do rosto)
+                inspect1974: {
+                    pelvis:    { rot: [0.0, 0.08, 0.0], posY: 0.94 },
+                    spine:     { rot: [0.04, -0.06, 0.02] },
+                    neck:      { rot: [0.08, 0.15, -0.04] },
+                    head:      { rot: [0.12, 0.24, -0.05] },
+                    shoulderL: { rot: [-0.95, -0.25, 0.18] },
+                    elbowL:    { rot: [-1.52, -0.35, 0.0] },
+                    wristL:    { rot: [0.22, -0.55, -0.15] },
+                    shoulderR: { rot: [0.08, 0.0, -0.16] },
+                    elbowR:    { rot: [-0.38, 0.12, 0.0] },
+                    wristR:    { rot: [0.0, 0.25, 0.0] },
+                    hipL:      { rot: [-0.03, 0.05, 0.03] },
+                    kneeL:     { rot: [0.05, 0.0, 0.0] },
+                    ankleL:    { rot: [-0.02, 0.0, -0.03] },
+                    hipR:      { rot: [-0.01, -0.05, -0.03] },
+                    kneeR:     { rot: [0.02, 0.0, 0.0] },
+                    ankleR:    { rot: [-0.01, 0.0, 0.03] }
+                },
+
+                // 04. Controlo Bilateral (Figura superior direita da página 41: ambos os antebraços em consola)
+                gesture1974: {
+                    pelvis:    { rot: [0.0, -0.16, 0.0], posY: 0.94 },
+                    spine:     { rot: [0.03, 0.12, 0.0] },
+                    neck:      { rot: [0.04, -0.28, 0.0] },
+                    head:      { rot: [0.08, -0.36, 0.04] },
+                    shoulderL: { rot: [-0.42, 0.15, 0.22] },
+                    elbowL:    { rot: [-1.15, -0.12, 0.0] },
+                    wristL:    { rot: [-0.15, -0.20, 0.25] },
+                    shoulderR: { rot: [0.12, -0.15, -0.20] },
+                    elbowR:    { rot: [-1.28, 0.22, 0.0] },
+                    wristR:    { rot: [0.10, 0.35, -0.20] },
+                    hipL:      { rot: [-0.04, 0.08, 0.04] },
+                    kneeL:     { rot: [0.06, 0.0, 0.0] },
+                    ankleL:    { rot: [-0.02, 0.0, -0.04] },
+                    hipR:      { rot: [0.02, -0.05, -0.03] },
+                    kneeR:     { rot: [0.04, 0.0, 0.0] },
+                    ankleR:    { rot: [-0.06, 0.0, 0.03] }
+                },
+
+                // 05. Passo Cinético / Dinâmico
+                walk: {
+                    pelvis:    { rot: [0.04, -0.14, 0.02], posY: 0.925 },
+                    spine:     { rot: [0.05, 0.18, -0.02] },
+                    neck:      { rot: [-0.03, -0.06, 0.0] },
+                    head:      { rot: [-0.02, -0.08, 0.0] },
+                    shoulderL: { rot: [0.35, 0.0, 0.16] },
+                    elbowL:    { rot: [-0.45, 0.0, 0.0] },
+                    wristL:    { rot: [0.0, -0.2, 0.0] },
+                    shoulderR: { rot: [-0.48, 0.0, -0.16] },
+                    elbowR:    { rot: [-0.68, 0.0, 0.0] },
+                    wristR:    { rot: [0.0, 0.2, 0.0] },
+                    hipL:      { rot: [-0.42, 0.02, 0.02] },
+                    kneeL:     { rot: [0.22, 0.0, 0.0] },
+                    ankleL:    { rot: [0.12, 0.0, -0.02] },
+                    hipR:      { rot: [0.32, -0.02, -0.02] },
+                    kneeR:     { rot: [0.52, 0.0, 0.0] },
+                    ankleR:    { rot: [-0.35, 0.0, 0.02] }
+                }
+            };
+
+            // Estado alvo das rotações das juntas (para interpolação suave e manipulação com o rato)
+            const targetRotations = {};
+            let targetPelvisY = 0.94;
+
+            function applyPoseTargets(poseKey) {
+                const pose = POSES[poseKey] || POSES.standing;
+                targetPelvisY = pose.pelvis.posY || 0.94;
+                Object.keys(joints).forEach(jKey => {
+                    const r = (pose[jKey] && pose[jKey].rot) ? pose[jKey].rot : [0, 0, 0];
+                    targetRotations[jKey] = new THREE.Euler(r[0], r[1], r[2], 'XYZ');
+                });
+            }
+            applyPoseTargets('standing');
+
+            // Inicializar rotações imediatamente no arranque
+            Object.keys(joints).forEach(jKey => {
+                joints[jKey].rotation.copy(targetRotations[jKey]);
+            });
+
+            // ============================================================================
+            // 8. INTERATIVIDADE COM O RATO (SELEÇÃO, ARRASTO DE ARTICULAÇÕES & ONDA MAGNÉTICA)
+            // ============================================================================
+            const raycaster = new THREE.Raycaster();
+            const mouseNDC = new THREE.Vector2(0, 0);
+            const prevMouseNDC = new THREE.Vector2(0, 0);
+            const cursor3DWorld = new THREE.Vector3(0, 1.3, 1.5);
+            const planeIntersect = new THREE.Plane(new THREE.Vector3(0, 0, 1), -0.15);
+
+            let hoveredMesh = null;
+            let draggedJointKey = null;
+            let draggedLabel = '';
+
+            const jointReadout = document.getElementById('joint-readout');
+            const statusDot = document.getElementById('status-dot');
+
+            // Mapeamento de qual articulação rodar quando o utilizador clica numa secção do corpo
+            const PART_TO_JOINT_MAP = {
+                head: 'head',
+                neck: 'neck',
+                torso: 'spine',
+                pelvis: 'pelvis',
+                upperArmL: 'shoulderL',
+                forearmL: 'elbowL',
+                handL: 'wristL',
+                upperArmR: 'shoulderR',
+                forearmR: 'elbowR',
+                handR: 'wristR',
+                thighL: 'hipL',
+                calfL: 'kneeL',
+                footL: 'ankleL',
+                thighR: 'hipR',
+                calfR: 'kneeR',
+                footR: 'ankleR'
+            };
+
+            function updateHighlight(mesh) {
+                if (hoveredMesh && hoveredMesh !== mesh && !draggedJointKey) {
+                    hoveredMesh.userData.primaryLines.material = primaryLineMat;
+                }
+                hoveredMesh = mesh;
+                if (hoveredMesh) {
+                    hoveredMesh.userData.primaryLines.material = highlightLineMat;
+                    document.body.style.cursor = draggedJointKey ? 'grabbing' : 'grab';
+                    jointReadout.textContent = `${hoveredMesh.userData.labelPT.toUpperCase()} — Clique e arraste para articular`;
+                    statusDot.className = 'w-2 h-2 rounded-full bg-cyan-300 shadow-[0_0_12px_#67e8f9]';
+                } else if (!draggedJointKey) {
+                    document.body.style.cursor = 'default';
+                    jointReadout.textContent = 'MODO LIVRE — Arraste membros ou rode a câmara';
+                    statusDot.className = 'w-2 h-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8]';
+                }
+            }
+
+            function onPointerMove(clientX, clientY) {
+                prevMouseNDC.copy(mouseNDC);
+                mouseNDC.x = (clientX / window.innerWidth) * 2 - 1;
+                mouseNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+
+                // Atualizar ponto 3D do cursor para "Look-At" e onda magnética nas linhas
+                raycaster.setFromCamera(mouseNDC, camera);
+                raycaster.ray.intersectPlane(planeIntersect, cursor3DWorld);
+
+                // Se estiver a arrastar uma articulação do corpo
+                if (draggedJointKey) {
+                    const dx = mouseNDC.x - prevMouseNDC.x;
+                    const dy = mouseNDC.y - prevMouseNDC.y;
+                    const rotTarget = targetRotations[draggedJointKey];
+
+                    if (rotTarget) {
+                        // Sensibilidade adaptada por tipo de articulação
+                        if (draggedJointKey.startsWith('elbow')) {
+                            rotTarget.x = THREE.MathUtils.clamp(rotTarget.x - dy * 3.2, -2.4, 0.15);
+                            rotTarget.y = THREE.MathUtils.clamp(rotTarget.y + dx * 2.5, -1.2, 1.2);
+                        } else if (draggedJointKey.startsWith('knee')) {
+                            rotTarget.x = THREE.MathUtils.clamp(rotTarget.x - dy * 3.2, -0.05, 2.3);
+                        } else {
+                            rotTarget.x = THREE.MathUtils.clamp(rotTarget.x - dy * 2.8, -2.6, 2.6);
+                            rotTarget.z = THREE.MathUtils.clamp(rotTarget.z + dx * 2.6, -2.2, 2.2);
+                            rotTarget.y = THREE.MathUtils.clamp(rotTarget.y + dx * 1.8, -1.8, 1.8);
+                        }
+                    }
+                    return;
+                }
+
+                // Caso contrário, testar colisão (hover) nas partes do corpo
+                const intersects = raycaster.intersectObjects(pickableMeshes, false);
+                if (intersects.length > 0) {
+                    updateHighlight(intersects[0].object);
+                } else {
+                    updateHighlight(null);
+                }
+            }
+
+            function onPointerDown(clientX, clientY) {
+                mouseNDC.x = (clientX / window.innerWidth) * 2 - 1;
+                mouseNDC.y = -(clientY / window.innerHeight) * 2 + 1;
+                prevMouseNDC.copy(mouseNDC);
+
+                raycaster.setFromCamera(mouseNDC, camera);
+                const intersects = raycaster.intersectObjects(pickableMeshes, false);
+
+                if (intersects.length > 0) {
+                    const hitMesh = intersects[0].object;
+                    const partName = hitMesh.userData.partName;
+                    draggedJointKey = PART_TO_JOINT_MAP[partName] || 'spine';
+                    draggedLabel = hitMesh.userData.labelPT;
+
+                    // Desativar OrbitControls enquanto se manipula a figura
+                    orbit.enabled = false;
+                    document.body.style.cursor = 'grabbing';
+                    jointReadout.textContent = `A ARTICULAR: ${draggedLabel.toUpperCase()}`;
+                    statusDot.className = 'w-2 h-2 rounded-full bg-white shadow-[0_0_14px_#ffffff]';
+
+                    // Desmarcar botão de preset ativo já que a pose passou a ser personalizada
+                    document.querySelectorAll('#pose-buttons button').forEach(b => b.classList.remove('active'));
+                }
+            }
+
+            function onPointerUp() {
+                if (draggedJointKey) {
+                    draggedJointKey = null;
+                    orbit.enabled = true;
+                    updateHighlight(hoveredMesh);
+                }
+            }
+
+            // Listeners Rato e Touch
+            const domElem = renderer.domElement;
+            domElem.addEventListener('mousemove', e => onPointerMove(e.clientX, e.clientY));
+            domElem.addEventListener('mousedown', e => {
+                if (e.button === 0) onPointerDown(e.clientX, e.clientY);
+            });
+            window.addEventListener('mouseup', onPointerUp);
+
+            domElem.addEventListener('touchstart', e => {
+                if (e.touches.length === 1) {
+                    onPointerDown(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            }, { passive: true });
+            domElem.addEventListener('touchmove', e => {
+                if (e.touches.length === 1) {
+                    onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            }, { passive: true });
+            window.addEventListener('touchend', onPointerUp);
+
+            // ============================================================================
+            // 9. LIGAÇÃO DO PAINEL DE CONTROLO E INTERFACE TÉCNICA
+            // ============================================================================
+            const config = {
+                lookAtCursor: true,
+                breathe: true,
+                magneticPulse: 0.35,
+                autoRotate: false
+            };
+
+            // Botões de Poses
+            const poseButtons = document.querySelectorAll('#pose-buttons button');
+            poseButtons.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    poseButtons.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    applyPoseTargets(btn.dataset.pose);
+                });
+            });
+
+            // Sliders
+            const sliderBloom = document.getElementById('slider-bloom');
+            const valBloom = document.getElementById('val-bloom');
+            sliderBloom.addEventListener('input', e => {
+                const v = parseFloat(e.target.value);
+                bloomPass.strength = v;
+                valBloom.textContent = v.toFixed(2);
+            });
+
+            const sliderXray = document.getElementById('slider-xray');
+            const valXray = document.getElementById('val-xray');
+            sliderXray.addEventListener('input', e => {
+                const v = parseFloat(e.target.value);
+                primaryLineMat.opacity = v;
+                secondaryLineMat.opacity = v * 0.46;
+                valXray.textContent = Math.round(v * 100) + '%';
+            });
+
+            const sliderOcclusion = document.getElementById('slider-occlusion');
+            const valOcclusion = document.getElementById('val-occlusion');
+            sliderOcclusion.addEventListener('input', e => {
+                const v = parseFloat(e.target.value);
+                hullOcclusionMat.opacity = v;
+                valOcclusion.textContent = Math.round(v * 100) + '%';
+            });
+
+            const sliderPulse = document.getElementById('slider-pulse');
+            const valPulse = document.getElementById('val-pulse');
+            sliderPulse.addEventListener('input', e => {
+                const v = parseFloat(e.target.value);
+                config.magneticPulse = v;
+                valPulse.textContent = v.toFixed(2);
+            });
+
+            // Checkboxes
+            document.getElementById('chk-lookat').addEventListener('change', e => {
+                config.lookAtCursor = e.target.checked;
+            });
+            document.getElementById('chk-breathe').addEventListener('change', e => {
+                config.breathe = e.target.checked;
+            });
+            document.getElementById('chk-diagonals').addEventListener('change', e => {
+                diagonalLineObjects.forEach(obj => { obj.visible = e.target.checked; });
+            });
+            document.getElementById('chk-autorotate').addEventListener('change', e => {
+                orbit.autoRotate = e.target.checked;
+                orbit.autoRotateSpeed = 1.2;
+            });
+
+            // Botões Repor
+            document.getElementById('btn-reset-pose').addEventListener('click', () => {
+                poseButtons.forEach(b => b.classList.toggle('active', b.dataset.pose === 'standing'));
+                applyPoseTargets('standing');
+            });
+
+            document.getElementById('btn-reset-cam').addEventListener('click', () => {
+                camera.position.set(0, 1.05, 3.65);
+                orbit.target.set(0, 0.96, 0);
+                orbit.update();
+            });
+
+            // Toggle Mobile UI
+            const controlPanel = document.getElementById('control-panel');
+            document.getElementById('toggle-ui-btn').addEventListener('click', () => {
+                controlPanel.classList.toggle('translate-x-[115%]');
+            });
+
+            // Resize Responsivo
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                composer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            // ============================================================================
+            // 10. CICLO DE ANIMAÇÃO, CINEMÁTICA SUAVE E PERTURBAÇÃO VETORIAL
+            // ============================================================================
+            const clock = new THREE.Clock();
+            let frameCount = 0;
+            let lastFpsTime = performance.now();
+            const fpsElem = document.getElementById('fps-counter');
+            const tempVertexWorld = new THREE.Vector3();
+
+            function animate() {
+                requestAnimationFrame(animate);
+
+                const elapsed = clock.getElapsedTime();
+                frameCount++;
+                const now = performance.now();
+                if (now - lastFpsTime >= 500) {
+                    fpsElem.textContent = Math.round((frameCount * 1000) / (now - lastFpsTime)) + ' FPS';
+                    frameCount = 0;
+                    lastFpsTime = now;
+                }
+
+                // 1. Interpolação suave (damping) de todas as articulações para os seus alvos
+                Object.keys(joints).forEach(jKey => {
+                    const joint = joints[jKey];
+                    const baseTarget = targetRotations[jKey];
+                    if (!baseTarget) return;
+
+                    let tx = baseTarget.x;
+                    let ty = baseTarget.y;
+                    let tz = baseTarget.z;
+
+                    // Adicionar micro-movimento orgânico de respiração (se ativo)
+                    if (config.breathe) {
+                        const br = Math.sin(elapsed * 2.1);
+                        if (jKey === 'spine') tx += br * 0.016;
+                        if (jKey === 'shoulderL') tz += br * 0.014;
+                        if (jKey === 'shoulderR') tz -= br * 0.014;
+                        if (jKey === 'head') tx -= br * 0.012;
+                    }
+
+                    // Seguimento suave do cursor pela Cabeça, Pescoço e Torso Superior (se não estiver a arrastar)
+                    if (config.lookAtCursor && !draggedJointKey) {
+                        if (jKey === 'head') {
+                            ty += mouseNDC.x * 0.38;
+                            tx -= mouseNDC.y * 0.26;
+                        } else if (jKey === 'neck') {
+                            ty += mouseNDC.x * 0.18;
+                            tx -= mouseNDC.y * 0.12;
+                        } else if (jKey === 'spine') {
+                            ty += mouseNDC.x * 0.08;
+                            tx -= mouseNDC.y * 0.04;
+                        }
+                    }
+
+                    joint.rotation.x += (tx - joint.rotation.x) * 0.11;
+                    joint.rotation.y += (ty - joint.rotation.y) * 0.11;
+                    joint.rotation.z += (tz - joint.rotation.z) * 0.11;
+                });
+
+                // Oscilação vertical ligeira da bacia durante a respiração
+                const breatheOffsetY = config.breathe ? Math.sin(elapsed * 2.1) * 0.004 : 0;
+                joints.pelvis.position.y += ((targetPelvisY + breatheOffsetY) - joints.pelvis.position.y) * 0.1;
+
+                // 2. Efeito de Tensão Magnética / Onda Vetorial nas linhas quando o cursor passa perto
+                if (config.magneticPulse > 0.01) {
+                    const strength = config.magneticPulse * 0.014;
+                    interactiveParts.forEach(part => {
+                        const geo = part.primaryLines.geometry;
+                        const posAttr = geo.attributes.position;
+                        const base = geo.userData.basePositions;
+                        const matrixWorld = part.group.matrixWorld;
+
+                        for (let i = 0; i < posAttr.count; i++) {
+                            const idx = i * 3;
+                            const bx = base[idx];
+                            const by = base[idx + 1];
+                            const bz = base[idx + 2];
+
+                            tempVertexWorld.set(bx, by, bz).applyMatrix4(matrixWorld);
+                            const distSq = tempVertexWorld.distanceToSquared(cursor3DWorld);
+
+                            if (distSq < 0.22) {
+                                const falloff = (1.0 - distSq / 0.22);
+                                const wave = Math.sin(elapsed * 14.0 + (bx + by) * 28.0) * strength * falloff;
+                                posAttr.array[idx]     = bx + (bx >= 0 ? wave : -wave);
+                                posAttr.array[idx + 1] = by + wave * 0.4;
+                                posAttr.array[idx + 2] = bz + wave;
+                            } else {
+                                posAttr.array[idx]     = bx;
+                                posAttr.array[idx + 1] = by;
+                                posAttr.array[idx + 2] = bz;
+                            }
+                        }
+                        posAttr.needsUpdate = true;
+                    });
+                }
+
+                orbit.update();
+                composer.render();
+            }
+
+            animate();
+        }
+    </script>
+</body>
+</html>
