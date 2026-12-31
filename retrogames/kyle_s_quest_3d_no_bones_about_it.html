@@ -1,0 +1,2927 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kyle's Quest 3D — No Bones About It (Color Voxel Edition)</title>
+    <!-- Tailwind CSS para interface moderna e responsiva -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 para o motor 3D -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Tone.js para efeitos sonoros retro -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Fontes: Silkscreen (pixel retro) e Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #0b1120;
+            font-family: 'Inter', sans-serif;
+            color: #f8fafc;
+        }
+        #canvasContainer {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            cursor: grab;
+        }
+        #canvasContainer:active {
+            cursor: grabbing;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .pixel-font {
+            font-family: 'Silkscreen', monospace;
+        }
+        .retro-panel {
+            background: rgba(15, 23, 42, 0.88);
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(148, 163, 184, 0.35);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        }
+        .retro-btn {
+            background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+            border: 1px solid rgba(148, 163, 184, 0.4);
+            box-shadow: 0 3px 0 #0f172a;
+            transition: transform 0.08s ease, background 0.15s ease;
+        }
+        .retro-btn:hover {
+            background: linear-gradient(180deg, #475569 0%, #334155 100%);
+        }
+        .retro-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #0f172a;
+        }
+        .retro-btn-primary {
+            background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+            border: 1px solid #34d399;
+            box-shadow: 0 3px 0 #064e3b;
+            color: #ffffff;
+        }
+        .retro-btn-primary:hover {
+            background: linear-gradient(180deg, #34d399 0%, #10b981 100%);
+        }
+        .retro-btn-danger {
+            background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+            border: 1px solid #f87171;
+            box-shadow: 0 3px 0 #7f1d1d;
+            color: #ffffff;
+        }
+        .dpad-btn {
+            background: rgba(15, 23, 42, 0.78);
+            border: 2px solid rgba(148, 163, 184, 0.4);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            backdrop-filter: blur(6px);
+            transition: transform 0.07s ease, background 0.1s ease;
+        }
+        .dpad-btn:active {
+            transform: scale(0.92);
+            background: rgba(16, 185, 129, 0.55);
+            border-color: #34d399;
+        }
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -48px) scale(1.25); }
+        }
+        .dmg-float {
+            animation: floatUp 0.9s ease-out forwards;
+            pointer-events: none;
+            text-shadow: 0 2px 6px rgba(0,0,0,0.9);
+        }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+    </style>
+</head>
+<body>
+
+    <!-- CONTAINER DO CANVAS 3D THREE.JS -->
+    <div id="canvasContainer"></div>
+
+    <!-- CAMADA DE NÚMEROS DE DANO FLUTUANTES -->
+    <div id="fxLayer" class="fixed inset-0 pointer-events-none z-20 overflow-hidden"></div>
+
+    <!-- HUD SUPERIOR (Sempre visível durante o jogo) -->
+    <header id="topHud" class="hidden fixed top-0 left-0 right-0 z-20 p-2 sm:p-3 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+        <!-- Estado do Herói -->
+        <div class="retro-panel rounded-2xl px-3 py-2 flex items-center gap-3 pointer-events-auto">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 border border-emerald-300/60 flex items-center justify-center font-bold pixel-font text-xs shadow-inner">
+                L<span id="hudLvl">1</span>
+            </div>
+            <div class="space-y-1 min-w-[125px] sm:min-w-[155px]">
+                <div class="flex items-center justify-between text-[11px] font-bold">
+                    <span id="hudLoc" class="text-emerald-300 truncate max-w-[130px]">Jaronia</span>
+                    <span class="text-amber-300 pixel-font">🪙<span id="hudGold">60</span></span>
+                </div>
+                <!-- Barra HP -->
+                <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-700 relative">
+                    <div id="hudHpBar" class="h-full bg-gradient-to-r from-rose-600 to-rose-400 transition-all duration-300" style="width: 100%"></div>
+                    <span id="hudHpTxt" class="absolute inset-0 text-[8px] font-bold flex items-center justify-center text-white drop-shadow">HP 30/30</span>
+                </div>
+                <!-- Barra SP -->
+                <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-slate-700 relative">
+                    <div id="hudSpBar" class="h-full bg-gradient-to-r from-sky-600 to-cyan-400 transition-all duration-300" style="width: 100%"></div>
+                    <span id="hudSpTxt" class="absolute inset-0 text-[7px] font-bold flex items-center justify-center text-white drop-shadow">SP 12/12</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Botões Rápidos à Direita -->
+        <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto">
+            <button id="btnHudStatus" class="retro-btn px-2.5 py-2 rounded-xl text-xs font-bold pixel-font text-emerald-300" title="Estado & Inventário (I)">🎒 INV</button>
+            <button id="btnHudMap" class="retro-btn px-2.5 py-2 rounded-xl text-xs font-bold pixel-font text-sky-300" title="Mapa do Mundo (M)">🗺️ MAPA</button>
+            <button id="btnHudQuest" class="retro-btn px-2.5 py-2 rounded-xl text-xs font-bold pixel-font text-amber-300" title="Missão Atual">🧭 LOG</button>
+            <button id="btnHudSave" class="retro-btn px-2.5 py-2 rounded-xl text-xs font-bold pixel-font text-slate-200" title="Guardar Jogo (sv3)">💾 SAVE</button>
+            <button id="btnResetCam" class="retro-btn px-2.5 py-2 rounded-xl text-xs font-bold text-slate-200" title="Repor Câmara 3D">🎥</button>
+            <button id="btnSound" class="retro-btn px-2.5 py-2 rounded-xl text-xs font-bold text-slate-200" title="Som">🔊</button>
+        </div>
+    </header>
+
+    <!-- DICA DE MISSÃO COMPACTA (Topo Centro em Desktop) -->
+    <div id="questBanner" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-10 pointer-events-none hidden md:block">
+        <div class="bg-slate-900/70 backdrop-blur border border-emerald-500/30 rounded-full px-4 py-1 text-[11px] text-slate-200 shadow-lg max-w-md truncate">
+            <span class="text-emerald-400 font-bold mr-1">Missão:</span>
+            <span id="questBannerTxt">Encontra Kenny em Jaronia.</span>
+        </div>
+    </div>
+
+    <!-- CONTROLOS TÁTEIS (D-PAD + AÇÕES) PARA MOBILE & DESKTOP -->
+    <div id="touchControls" class="hidden fixed bottom-4 left-4 right-4 z-20 flex items-end justify-between pointer-events-none">
+        <!-- D-Pad Esquerda -->
+        <div class="grid grid-cols-3 gap-1.5 w-36 h-36 pointer-events-auto">
+            <div></div>
+            <button id="ctrlUp" class="dpad-btn rounded-xl flex items-center justify-center text-lg font-bold text-white" aria-label="Cima">▲</button>
+            <div></div>
+            <button id="ctrlLeft" class="dpad-btn rounded-xl flex items-center justify-center text-lg font-bold text-white" aria-label="Esquerda">◀</button>
+            <button id="ctrlOk" class="dpad-btn rounded-xl flex items-center justify-center text-[10px] font-bold pixel-font text-emerald-300" aria-label="Ação">OK</button>
+            <button id="ctrlRight" class="dpad-btn rounded-xl flex items-center justify-center text-lg font-bold text-white" aria-label="Direita">▶</button>
+            <div></div>
+            <button id="ctrlDown" class="dpad-btn rounded-xl flex items-center justify-center text-lg font-bold text-white" aria-label="Baixo">▼</button>
+            <div></div>
+        </div>
+
+        <!-- Dica Câmara + Cura Rápida Direita -->
+        <div class="flex flex-col items-end gap-2 pointer-events-auto">
+            <button id="ctrlQuickHeal" class="retro-btn px-3 py-2.5 rounded-xl text-xs font-bold pixel-font text-rose-300 flex items-center gap-1.5">
+                🧪 CURA
+            </button>
+            <div class="hidden sm:block text-[10px] text-slate-300/80 bg-slate-900/60 px-2.5 py-1 rounded-lg border border-slate-700/60">
+                Arrasta o rato para rodar a câmara · Scroll para zoom · WASD/Setas
+            </div>
+        </div>
+    </div>
+
+    <!-- ECRÃ INICIAL (TITLE SCREEN) -->
+    <div id="titleOverlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+        <div class="retro-panel rounded-3xl p-6 sm:p-8 max-w-md w-full text-center space-y-5 border-emerald-500/40">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-semibold">
+                ✨ PalmOS Classic Reimagined in 3D Color
+            </div>
+            <div>
+                <h1 class="text-2xl sm:text-3xl font-bold pixel-font text-white tracking-tight drop-shadow">KYLE'S QUEST 3D</h1>
+                <p class="text-sm sm:text-base font-semibold text-amber-300 mt-1 pixel-font">No Bones About It: Director's Cut</p>
+                <p class="text-xs text-slate-400 mt-2">Motor original © 1998 Kyle Poole · Nível © 1998 Robert Denner</p>
+            </div>
+            <div class="text-xs text-slate-300 bg-slate-900/70 rounded-2xl p-3.5 border border-slate-700/70 leading-relaxed text-left space-y-1">
+                <p>🗺️ Explora o mundo completo em <strong>3D Voxel colorido</strong>: Jaronia, Gruta Pirata, Terrania, Gruta de Kain (<strong>BFG-9000</strong>!), Hydrianna, Colonnia, Castelo Aaronnia, Mana e Hotel Oasis.</p>
+                <p>🎥 Roda a câmara livremente com o rato ou toque e enfrenta os 14 monstros originais em combates 3D por turnos!</p>
+            </div>
+            <div class="flex flex-col gap-2.5 pt-1">
+                <button id="btnNewGame" class="retro-btn-primary w-full py-3 rounded-xl font-bold pixel-font text-sm tracking-wide">
+                    ▶ NOVO JOGO
+                </button>
+                <button id="btnLoadGame" class="retro-btn w-full py-2.5 rounded-xl font-bold pixel-font text-xs text-slate-200">
+                    📂 RESTAURAR JOGO (sv3)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CAIXA DE DIÁLOGO MODAL -->
+    <div id="dialogOverlay" class="hidden fixed inset-x-0 bottom-6 z-30 flex justify-center px-3 sm:px-6">
+        <div class="retro-panel rounded-2xl p-4 sm:p-5 max-w-xl w-full border-emerald-400/40">
+            <div class="flex items-center justify-between mb-2">
+                <span id="dialogTitle" class="pixel-font text-xs sm:text-sm font-bold text-amber-300">Personagem</span>
+                <span id="dialogPage" class="text-[10px] text-slate-400 font-mono">1/1</span>
+            </div>
+            <p id="dialogText" class="text-xs sm:text-sm text-slate-100 leading-relaxed whitespace-pre-line min-h-[64px]"></p>
+            <div class="mt-3 flex justify-end">
+                <button id="btnDialogNext" class="retro-btn-primary px-5 py-2 rounded-xl text-xs font-bold pixel-font">
+                    CONTINUAR ▶
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- INTERFACE DE BATALHA 3D -->
+    <div id="battleOverlay" class="hidden fixed inset-x-0 bottom-0 z-30 p-3 sm:p-4 flex flex-col items-center pointer-events-none">
+        <!-- Barra de Vida do Monstro no Topo -->
+        <div class="fixed top-16 left-1/2 -translate-x-1/2 retro-panel rounded-2xl px-4 py-2.5 min-w-[240px] sm:min-w-[300px] border-rose-500/50 pointer-events-auto">
+            <div class="flex items-center justify-between mb-1">
+                <span id="battleEnemyName" class="pixel-font text-xs sm:text-sm font-bold text-rose-300">Pirate King</span>
+                <span id="battleEnemyHpTxt" class="text-xs font-mono text-slate-200">75/75</span>
+            </div>
+            <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden border border-slate-700">
+                <div id="battleEnemyHpBar" class="h-full bg-gradient-to-r from-rose-600 via-orange-500 to-amber-400 transition-all duration-300" style="width: 100%"></div>
+            </div>
+        </div>
+
+        <!-- Painel de Comandos de Combate na Base -->
+        <div class="retro-panel rounded-2xl p-3.5 sm:p-4 max-w-xl w-full pointer-events-auto border-slate-500/50">
+            <div id="battleLog" class="bg-slate-950/80 rounded-xl p-2.5 mb-3 text-xs text-emerald-200 font-mono space-y-1 min-h-[62px] max-h-[82px] overflow-y-auto border border-slate-800">
+                <div>A wild Slime appears!</div>
+            </div>
+
+            <!-- Botões principais de batalha -->
+            <div id="battleMainActions" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <button id="btnBattleFight" class="retro-btn-danger py-2.5 rounded-xl font-bold pixel-font text-xs">⚔️ FIGHT</button>
+                <button id="btnBattleSpell" class="retro-btn py-2.5 rounded-xl font-bold pixel-font text-xs text-sky-300">✨ SPELLS</button>
+                <button id="btnBattleItem" class="retro-btn py-2.5 rounded-xl font-bold pixel-font text-xs text-amber-300">🧪 ITEMS</button>
+                <button id="btnBattleRun" class="retro-btn py-2.5 rounded-xl font-bold pixel-font text-xs text-slate-300">🏃 RUN</button>
+            </div>
+
+            <!-- Submenu de Magias / Itens em Batalha -->
+            <div id="battleSubActions" class="hidden space-y-2">
+                <div id="battleSubList" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-36 overflow-y-auto"></div>
+                <button id="btnBattleSubBack" class="retro-btn w-full py-1.5 rounded-xl text-xs font-bold text-slate-300">◀ VOLTAR</button>
+            </div>
+
+            <!-- Botão de Fim de Batalha -->
+            <div id="battleEndActions" class="hidden">
+                <button id="btnBattleFinish" class="retro-btn-primary w-full py-3 rounded-xl font-bold pixel-font text-sm">
+                    CONTINUAR ▶
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL GENÉRICO (STATUS/INVENTÁRIO, LOJA, GUILDA, ESTALAGEM, MINIMAPA) -->
+    <div id="modalOverlay" class="hidden fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-4 bg-slate-950/65 backdrop-blur-sm">
+        <div class="retro-panel rounded-3xl p-4 sm:p-5 max-w-lg w-full max-h-[86vh] flex flex-col border-slate-500/50">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-700/80">
+                <h2 id="modalTitle" class="pixel-font text-sm sm:text-base font-bold text-emerald-300">Menu</h2>
+                <button id="btnModalClose" class="retro-btn px-3 py-1 rounded-lg text-xs font-bold text-slate-200">✕ FECHAR</button>
+            </div>
+            <div id="modalBody" class="mt-3 overflow-y-auto flex-1 space-y-3 text-xs sm:text-sm"></div>
+        </div>
+    </div>
+
+    <!-- TOAST DE NOTIFICAÇÃO -->
+    <div id="toastBox" class="fixed top-20 left-1/2 -translate-x-1/2 px-4 py-2 rounded-xl bg-slate-900/95 border border-emerald-400/60 text-emerald-300 text-xs font-bold shadow-2xl opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+        Notificação
+    </div>
+
+<script>
+/**
+ * ============================================================================
+ * KYLE'S QUEST 3D — "NO BONES ABOUT IT: DIRECTOR'S CUT"
+ * Recriação 3D Voxel a cores fiel aos ficheiros PalmOS (Quest.prc + Bones.pdb)
+ * ============================================================================
+ */
+
+// ============================================================================
+// 1. ÁUDIO RETRO (TONE.JS)
+// ============================================================================
+const Sound = {
+    enabled: true,
+    synth: null,
+    init() {
+        try {
+            if (!this.synth && typeof Tone !== 'undefined') {
+                this.synth = new Tone.Synth({
+                    oscillator: { type: 'square' },
+                    envelope: { attack: 0.003, decay: 0.06, sustain: 0.02, release: 0.04 },
+                    volume: -20
+                }).toDestination();
+            }
+        } catch (e) { this.enabled = false; }
+    },
+    beep(freq = 660, dur = '32n') {
+        if (!this.enabled) return;
+        try {
+            this.init();
+            if (Tone.context.state !== 'running') Tone.start();
+            this.synth.triggerAttackRelease(freq, dur);
+        } catch (e) {}
+    },
+    step()    { this.beep(260, '64n'); },
+    bump()    { this.beep(120, '32n'); },
+    select()  { this.beep(680, '32n'); },
+    hit()     { this.beep(190, '16n'); },
+    spell()   { this.beep(523, '32n'); setTimeout(() => this.beep(784, '32n'), 65); },
+    levelUp() { [440, 554, 659, 880].forEach((n, i) => setTimeout(() => this.beep(n, '16n'), i * 80)); },
+    victory() { [523, 659, 784, 1046].forEach((n, i) => setTimeout(() => this.beep(n, '16n'), i * 95)); },
+    defeat()  { [330, 294, 247, 196].forEach((n, i) => setTimeout(() => this.beep(n, '8n'), i * 130)); }
+};
+
+// ============================================================================
+// 2. DADOS FIÉIS DO FICHEIRO PDB "NO BONES ABOUT IT: DIRECTOR'S CUT"
+// ============================================================================
+
+const INTRO_TEXT =
+    "You step off the boat and on to dry land. You're pleased the boat ride is over. " +
+    "The smell of the sea was just too much for your stomach.\n\n" +
+    "You find yourself just outside of the town of Jaronia. Your travelling companion, " +
+    "Kenny, is supposed to meet you at the tavern.\n\n" +
+    "You step off the docks to see all the townspeople bustling around.";
+
+const ENDING_TEXT =
+    "You finally reach your destination. You have lost a good friend and companion on " +
+    "your quest out of this mountainous horror, but you settle down knowing that " +
+    "tomorrow brings a new day, and new dangers.\n\n" +
+    "--- THE END ---\n" +
+    "No Bones About It: Director's Cut\n(c) 1998 Robert Denner";
+
+const ITEMS_DB = {
+    knife:       { id: 'knife', name: 'Knife', type: 'weapon', dice: [1, 5], hits: 40, cost: 15 },
+    slingshot:   { id: 'slingshot', name: 'Sling Shot', type: 'weapon', dice: [1, 6], hits: 50, cost: 25 },
+    staff:       { id: 'staff', name: 'Staff', type: 'weapon', dice: [1, 7], hits: 45, cost: 35 },
+    club:        { id: 'club', name: 'Club', type: 'weapon', dice: [2, 4], hits: 50, cost: 45 },
+    hatchet:     { id: 'hatchet', name: 'Hatchet', type: 'weapon', dice: [2, 5], hits: 55, cost: 65 },
+    dagger:      { id: 'dagger', name: 'Dagger', type: 'weapon', dice: [2, 6], hits: 60, cost: 85 },
+    shortsword:  { id: 'shortsword', name: 'Short Sword', type: 'weapon', dice: [2, 8], hits: 70, cost: 130 },
+    bow:         { id: 'bow', name: 'Bow & Arrows', type: 'weapon', dice: [3, 6], hits: 65, cost: 170 },
+    metalbo:     { id: 'metalbo', name: 'Metal Bo', type: 'weapon', dice: [3, 7], hits: 80, cost: 220 },
+    divineham:   { id: 'divineham', name: 'Divine Hammer', type: 'weapon', dice: [3, 9], hits: 85, cost: 320 },
+    sword:       { id: 'sword', name: 'Sword', type: 'weapon', dice: [4, 7], hits: 90, cost: 400 },
+    longsword:   { id: 'longsword', name: 'Long Sword', type: 'weapon', dice: [4, 9], hits: 100, cost: 550 },
+    crossbow:    { id: 'crossbow', name: 'Crossbow', type: 'weapon', dice: [5, 8], hits: 90, cost: 680 },
+    emceeham:    { id: 'emceeham', name: 'Emcee Hammer', type: 'weapon', dice: [5, 10], hits: 110, cost: 850 },
+    twohandaxe:  { id: 'twohandaxe', name: 'Two-Handed Axe', type: 'weapon', dice: [6, 10], hits: 120, cost: 1100 },
+    bfg9000:     { id: 'bfg9000', name: 'BFG-9000', type: 'weapon', dice: [8, 12], hits: 255, cost: 0 },
+
+    tshirt:      { id: 'tshirt', name: 'T-Shirt', type: 'armor', eff: 15, hits: 25, cost: 20 },
+    jacket:      { id: 'jacket', name: 'Jacket', type: 'armor', eff: 25, hits: 35, cost: 50 },
+    bomber:      { id: 'bomber', name: 'Bomber Jacket', type: 'armor', eff: 35, hits: 45, cost: 110 },
+    joxer:       { id: 'joxer', name: 'Joxer Gear', type: 'armor', eff: 42, hits: 55, cost: 180 },
+    metalgear:   { id: 'metalgear', name: 'Metal Gear', type: 'armor', eff: 50, hits: 65, cost: 280 },
+    battlegear:  { id: 'battlegear', name: 'Battle Gear', type: 'armor', eff: 58, hits: 75, cost: 420 },
+    silverarmor: { id: 'silverarmor', name: 'Silver Armor', type: 'armor', eff: 68, hits: 90, cost: 650 },
+    goldarmor:   { id: 'goldarmor', name: 'Gold Armor', type: 'armor', eff: 75, hits: 105, cost: 900 },
+    magicarmor:  { id: 'magicarmor', name: 'Magic Armor', type: 'armor', eff: 85, hits: 130, cost: 1300 },
+
+    chocmilk:    { id: 'chocmilk', name: 'Chocolate Milk', type: 'heal', heal: 15, cost: 10 },
+    ale:         { id: 'ale', name: 'Ale', type: 'heal', heal: 22, cost: 16 },
+    taco:        { id: 'taco', name: 'Taco', type: 'heal', heal: 35, cost: 28 },
+    nachos:      { id: 'nachos', name: 'Nachos', type: 'heal', heal: 50, cost: 42 },
+    curepotion:  { id: 'curepotion', name: 'Cure Potion', type: 'heal', heal: 85, cost: 75 },
+    porthouse:   { id: 'porthouse', name: 'Portable House', type: 'heal', heal: 999, cost: 200 },
+
+    lifeforce:   { id: 'lifeforce', name: 'Life Force', type: 'boost', hpPlus: 35, strPlus: 2, aglPlus: 2, intPlus: 2, cost: 0 },
+    gaiatooth:   { id: 'gaiatooth', name: 'Gaia Tooth', type: 'boost', hpPlus: 25, strPlus: 4, aglPlus: 1, intPlus: 1, cost: 0 },
+    legwings:    { id: 'legwings', name: 'Legendary Wings', type: 'boost', hpPlus: 20, strPlus: 2, aglPlus: 5, intPlus: 2, cost: 0 }
+};
+
+const SPELLS_DB = [
+    { id: 'heal',      name: 'Heal',      type: 'heal',   sp: 4,  dice: [2, 8],  desc: 'Recupera HP' },
+    { id: 'fireball',  name: 'Fireball',  type: 'attack', sp: 5,  dice: [3, 7],  desc: 'Bola de fogo 3D' },
+    { id: 'shield',    name: 'Protect',   type: 'buff',   sp: 6,  eff: 60,       desc: 'Escudo protetor' },
+    { id: 'lightning', name: 'Lightning', type: 'attack', sp: 9,  dice: [5, 9],  desc: 'Relâmpago forte' },
+    { id: 'megaheal',  name: 'Mega Heal', type: 'heal',   sp: 10, dice: [6, 12], desc: 'Grande cura' }
+];
+
+const MONSTERS_DB = {
+    slime:       { id: 'slime', name: 'Slime', hp: 14, str: 3, agl: 3, weapon: 'Goo', armor: 'Ooze Shell', defChance: 10, exp: 12, gold: 10, zone: 1, color: 0x22c55e },
+    arachnid:    { id: 'arachnid', name: 'Arachnid', hp: 20, str: 5, agl: 5, weapon: 'Webbing', armor: 'Webbing', defChance: 15, exp: 18, gold: 16, zone: 1, color: 0x3b0764 },
+    lizard:      { id: 'lizard', name: "Trippin' Lizard", hp: 26, str: 6, agl: 6, weapon: 'Acid Spray', armor: 'Shell', defChance: 18, exp: 25, gold: 22, zone: 1, color: 0x84cc16 },
+    albatross:   { id: 'albatross', name: 'Albatross', hp: 32, str: 7, agl: 9, weapon: 'Beak', armor: 'dodging', defChance: 22, exp: 32, gold: 28, zone: 2, color: 0xf1f5f9 },
+    audrey2:     { id: 'audrey2', name: 'Audrey II', hp: 42, str: 9, agl: 5, weapon: 'Chompers', armor: 'Hard Leaves', defChance: 20, exp: 44, gold: 38, zone: 2, color: 0x16a34a },
+    zombie:      { id: 'zombie', name: 'Dhali Zombie', hp: 52, str: 11, agl: 6, weapon: 'Bones', armor: 'Palette', defChance: 18, exp: 58, gold: 48, zone: 2, color: 0x65a30d },
+    skeleton:    { id: 'skeleton', name: 'Skeleton', hp: 64, str: 13, agl: 8, weapon: 'Bones', armor: 'Bone Shield', defChance: 25, exp: 74, gold: 60, zone: 3, color: 0xe2e8f0 },
+    sunfizz:     { id: 'sunfizz', name: 'Sun Fizz', hp: 78, str: 15, agl: 10, weapon: 'Heat Wave', armor: 'Vitamin C', defChance: 20, exp: 92, gold: 78, zone: 3, color: 0xf59e0b },
+    chocobozo:   { id: 'chocobozo', name: 'Chocobozo', hp: 90, str: 16, agl: 13, weapon: 'Beak', armor: 'dodging', defChance: 28, exp: 110, gold: 95, zone: 3, color: 0xfacc15 },
+    spam:        { id: 'spam', name: 'Spam', hp: 108, str: 18, agl: 9, weapon: 'Green Goo', armor: 'Hard Shell', defChance: 30, exp: 135, gold: 115, zone: 4, color: 0x10b981 },
+    dragon:      { id: 'dragon', name: 'Dragon', hp: 145, str: 24, agl: 14, weapon: 'Fire Storm', armor: 'Scales', defChance: 32, exp: 210, gold: 180, zone: 4, color: 0xdc2626 },
+
+    pk1: {
+        id: 'pk1', name: 'Pirate King', isBoss: true, sprite: 'pirateking', color: 0x991b1b,
+        hp: 75, str: 11, agl: 8, weapon: 'Scimitar', armor: 'Gauntlets', defChance: 22, exp: 120, gold: 120,
+        preText: 'Kyle: "Where is Kenny?"\nP.K.: "That foolish mortal? He ran out of here with his tail between his legs. You better do the same."\nKyle: "Fat Chance, pal."\nThe Pirate King charges at you.',
+        postText: 'P.K.: "I have been defeated? This is not the last you will see of me!"\nThe Pirate King begins to glow and you see his life force fly out of the cave. You search his body and find the Legendary Wings.',
+        rewardItem: 'legwings', flag: 'pk1Defeated'
+    },
+    pk2: {
+        id: 'pk2', name: 'Pirate King', isBoss: true, sprite: 'pirateking', color: 0x7c3aed,
+        hp: 155, str: 19, agl: 12, weapon: 'Silver Scimitar', armor: 'Silver Gauntlet', defChance: 26, exp: 260, gold: 250,
+        preText: 'You see Kenny tied to the West wall. The Pirate King floats up to you with his weapon drawn.\nP.K.: "You may have defeated me once, but you\'ll never do it again."\nKyle: "Come get some!"',
+        postText: 'P.K.: "You have defeated me, but you\'ll never get my treasure!"\nThe Pirate King shoots a fireball at Kenny, blasting a hole in the wall.\nKyle: "Oh my God, they killed Kenny! You bastard!"\n\nYou search the body of the Pirate King and find a Tooth of Gaia! You also scrounge 250 gold from the chests.',
+        rewardItem: 'gaiatooth', bonusGold: 250, flag: 'pk2Defeated'
+    },
+    pk3: {
+        id: 'pk3', name: 'Pirate King', isBoss: true, sprite: 'pirateking', color: 0xd97706,
+        hp: 250, str: 27, agl: 16, weapon: 'Gold Scimitar', armor: 'Gold Gauntlets', defChance: 30, exp: 500, gold: 500,
+        preText: 'You are about to step into the town when suddenly the Pirate King appears infront of you from the sky.\nP.K.: "I shall...not...let you live!"\nHe charges at you like a bolt of lighting.',
+        postText: 'The Pirate King starts to shake and bubble. His body burst into flames.\nP.K: "One day I will be back and I will destroy you!!!"\nHis body explodes leaving bones all over the landscape. It is over...',
+        flag: 'pk3Defeated'
+    }
+};
+
+// ============================================================================
+// 3. MAPAS COMPLETOS (COM AMBIENTAÇÃO 3D POR ZONA)
+// ============================================================================
+
+const MAPS = {
+    overworld: {
+        name: 'Mundo — No Bones About It',
+        theme: 'overworld',
+        encounters: true,
+        width: 34, height: 28,
+        grid: [
+            "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+            "^^TTT..T..^^^^^TTTTT..^^^..TTTT^^^",
+            "^TT..D..TT^^^TTT,,,TTT^^^TT,D,TT^^",
+            "^T..,,,..T^^^T,,HHH,,T^^^T,,,,,T^^",
+            "^T..,T,..TTTTT,,HDH,,TTTTT,,T,,T^^",
+            "^TT,,,,,,=====,,,,,,,T~~~T,,,,,T^^",
+            "^^TT,,,TT~~~~TTTTTTTT~~~~~TT,,TT^^",
+            "^^^TT,TT~~~~~~TT,,,TT~~~~~~TT,TT^^",
+            "^^^T,,,T~~~TTTTT,,,TTTTT~~~T,,,T^^",
+            "^TTT,D,T~~~T,,,HHHHH,,,T~~~T,D,TT^",
+            "^T,,,,,T~~~T,,,H,,,H,,,T~~~T,,,,T^",
+            "^T,,,,,=====,,,D,,,D,,,=====,,,,T^",
+            "^TT,,,TT~~~T,,,,,,,,,,,T~~~,,,,TT^",
+            "^^TTT,T~~~~TTTTT,,,TTTTT~~~,TTTT^^",
+            "^^~~~=~~W~~~~~~T,,,T~~~~~~~=~~~^^^",
+            "^^~~T,TT,TTTT~~T,,,T~~~TTTT,T~~^^^",
+            "^^~~T,,,,,,,T~~T,,,T~~~T,,,,T~~^^^",
+            "^^~~T,,HHH,,T~~T,,,T~~~T,HH,T~~^^^",
+            "^^~~T,,HDH,,T~~T,,,T~~~T,HD,T~~^^^",
+            "^^~~T,,,,,,,T^^T,,,T^^^T,,,,T~~^^^",
+            "^^~~TTTTTTTTT^^T,D,T^^^TTTTTT~~^^^",
+            "^^~~~~~~~~~~~~^T,,,T^^^^^^^^~~~~^^",
+            "^^::::c:::::::^T,,,T^^^^^^^^::::^^",
+            "^^::c:::::HHH:::^=^:::::::::::::^^",
+            "^^:::::::cHDH::::::::::::::::c::^^",
+            "^^::D:::::c:c:::::::c::::::D::::^^",
+            "^^::::::::::::::::::::::::::::::^^",
+            "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^"
+        ],
+        portals: {
+            '8,18':  { to: 'jaronia', x: 7, y: 12 },
+            '5,9':   { to: 'pirate_cave', x: 7, y: 12 },
+            '17,4':  { to: 'terrania', x: 7, y: 12 },
+            '5,2':   { to: 'kain_cave', x: 5, y: 8 },
+            '28,2':  { to: 'hermit_hut', x: 5, y: 8 },
+            '15,11': { to: 'hydrianna', x: 7, y: 12 },
+            '19,11': { to: 'hydrianna', x: 7, y: 12 },
+            '29,9':  { to: 'colonnia', x: 7, y: 12 },
+            '26,18': { to: 'aaronnia', x: 7, y: 12 },
+            '17,20': { to: 'mana_town', x: 7, y: 12 },
+            '4,25':  { to: 'mana_cave', x: 5, y: 8 },
+            '11,24': { to: 'hotel_oasis', x: 5, y: 8 },
+            '27,25': { to: 'final_exit', x: 5, y: 8 }
+        },
+        blockers: {
+            '11,11': { req: 'bridgeOpen', msg: '* Yawn * Bridgekeeper: "I am sorry, I cannot let you pass. Our mayor asked that we keep the bridge inaccessable while he is on vacation in Terrania. Sorry."' },
+            '23,11': { req: 'bridgeOpen', msg: 'A ponte para Colonnia está levantada. Fala com o Presidente da Câmara em Terrania!' },
+            '17,23': { req: 'pk2Defeated', msg: 'A passagem das montanhas foi selada pela explosão do Castelo Aaronnia. Derrota o Pirate King no castelo a Leste!' }
+        },
+        getZone(x, y) {
+            if (y >= 22) return 4;
+            if (x >= 22) return 3;
+            if (y <= 12) return 2;
+            return 1;
+        }
+    },
+
+    jaronia: {
+        name: 'Jaronia', theme: 'town', encounters: false, width: 15, height: 14,
+        grid: [
+            "TTTTTTTTTTTTTTT",
+            "T..HHH...HHH..T",
+            "T..HSH...HIH..T",
+            "T..,,,...,,,..T",
+            "T..,,,N..,,,..T",
+            "T.............T",
+            "T.HHH.....HHH.T",
+            "T.HGH.....HHH.T",
+            "T.,,,..N..,,,.T",
+            "T....,,,,,....T",
+            "T.N..,,,,,..N.T",
+            "T......,......T",
+            "TTTTTTTETTTTTTT",
+            "TTTTTTTTTTTTTTT"
+        ],
+        portals: { '7,12': { to: 'overworld', x: 8, y: 19 } },
+        npcs: {
+            '6,4': {
+                name: 'Taberneiro',
+                talk(s) {
+                    if (s.flags.pk1Defeated && !s.flags.gotRing) {
+                        s.flags.gotRing = true;
+                        return 'Taberneiro: "That is an interesting story. Here, Kenny told me to give you this ring if he did not return with you. The ring is supposed to allow people to see things as they truely are."';
+                    }
+                    if (s.flags.pk1Defeated) {
+                        return 'Taberneiro: "Boa sorte na busca por Kenny a Norte, em direção a Terrania e ao Castelo Aaronnia!"';
+                    }
+                    return 'Taberneiro: "Kenny asked me to wait here for you and to tell you that he went to fight the Pirate King. He asked me to send you after him. Come back to me after you two have defeated the Pirates."';
+                }
+            },
+            '7,8':  { name: 'Aldeão', talk: () => '"A brave warrior named Kenny recently set out to defeat the Pirate King. He lives in the cave to the West, across the river. If Kenny can defeat him, we can live in peace again."' },
+            '2,10': { name: 'Marinheiro', talk: () => '"You came here by boat and the Pirates didn\'t attack you? Consider yourself lucky! Of course, now you are stuck here and it will be no time until the pirates attack again. Be prepared!"' },
+            '12,10':{ name: 'Velho Sábio', talk: () => '"The pirates? They are a mean bunch. They have haunted these shores for centuries. They are an army of the undead. Better get as far North as you can before they arrive."' }
+        },
+        shops:  { '4,2': { name: 'Loja de Jaronia', items: ['knife', 'slingshot', 'club', 'hatchet', 'tshirt', 'jacket', 'chocmilk', 'ale', 'taco'] } },
+        inns:   { '10,2': { name: 'Taberna / Inn de Jaronia', cost: 15 } },
+        guilds: { '3,7': { name: 'Guilda de Jaronia' } }
+    },
+
+    pirate_cave: {
+        name: 'Gruta Pirata', theme: 'cave', encounters: true, zoneOverride: 1, width: 15, height: 14,
+        grid: [
+            "###############",
+            "#___C__B__C___#",
+            "#_____________#",
+            "#####_____#####",
+            "#_____###_____#",
+            "#__N__###__C__#",
+            "#_____###_____#",
+            "#_____________#",
+            "###___###___###",
+            "#_____________#",
+            "#______C______#",
+            "#_____________#",
+            "#######E#######",
+            "###############"
+        ],
+        portals: { '7,12': { to: 'overworld', x: 5, y: 10 } },
+        bosses: { '7,1': 'pk1' },
+        chests: {
+            '4,1':  { empty: true, msg: 'You search the chests and find that they are all empty.' },
+            '10,1': { empty: true, msg: 'You search the chests and find that they are all empty.' },
+            '11,5': { gold: 45, msg: 'Encontraste 45 moedas de ouro escondidas num baú pirata!' },
+            '7,10': { item: 'curepotion', msg: 'Encontraste uma Cure Potion no baú!' }
+        },
+        npcs: {
+            '3,5': {
+                name: 'Nota de Kenny',
+                talk: () => 'To Kyle:\n"I got here to find the pirate gang loading up thier treasure. They are planning to take over the castle of Aaronnia. I am going to following them."\n  - Kenny'
+            }
+        }
+    },
+
+    terrania: {
+        name: 'Terrania', theme: 'town', encounters: false, width: 15, height: 14,
+        grid: [
+            "TTTTTTTTTTTTTTT",
+            "T..HHH...HHH..T",
+            "T..HSH...HIH..T",
+            "T..,,,...,,,..T",
+            "T..,,,N..,,,..T",
+            "T.............T",
+            "T.HHH.....HHH.T",
+            "T.HGH.....HNH.T",
+            "T.,,,.....,,,.T",
+            "T....,,,,,....T",
+            "T.N..,,,,,..N.T",
+            "T......,......T",
+            "TTTTTTTETTTTTTT",
+            "TTTTTTTTTTTTTTT"
+        ],
+        portals: { '7,12': { to: 'overworld', x: 17, y: 5 } },
+        npcs: {
+            '6,4': {
+                name: 'Presidente da Câmara',
+                talk(s) {
+                    if (s.flags.bridgeOpen) return 'Presidente da Câmara: "Já te dei a nota com o meu selo! A ponte para Hydrianna e Colonnia está aberta. Vai travar os piratas!"';
+                    if (s.flags.pk1Defeated) {
+                        s.flags.bridgeOpen = true;
+                        return 'Presidente da Câmara: "You want to cross my bridge? Tell ya what... You defeated the Pirate King once, and I believe you can do it again. So, to better the land, I will allow the bridge to be used. Here, show this note to the bridgekeeper."\n\n[A ponte para Hydrianna e Colonnia está agora aberta!]';
+                    }
+                    return 'Presidente da Câmara: "I am on vacation. Please leave me be."\n(Dica: Derrota o Pirate King na Gruta a Oeste primeiro!)';
+                }
+            },
+            '11,7': { name: 'Dorminhoco', talk: () => '"ZZzzzz...."\n* This man is sleeping. Lazy bum... *' },
+            '2,10': { name: 'Guarda de Terrania', talk: () => '"Welcome to Terrania. Enjoy your stay! It\'s a good idea that you came up here. It\'s a lot further away from the pirates\' cave."' },
+            '12,10':{ name: 'Habitante', talk: () => '"Better stay out of the cave to the North-West. There\'s some crazy old man in there mumbling incoherent things. He could be dangerous..."' }
+        },
+        shops:  { '4,2': { name: 'Loja de Terrania', items: ['dagger', 'shortsword', 'bow', 'metalbo', 'bomber', 'joxer', 'taco', 'nachos', 'curepotion'] } },
+        inns:   { '10,2': { name: 'Estalagem de Terrania', cost: 25 } },
+        guilds: { '3,7': { name: 'Guilda de Terrania' } }
+    },
+
+    kain_cave: {
+        name: 'Gruta de Kain', theme: 'cave', encounters: false, width: 11, height: 10,
+        grid: [
+            "###########",
+            "#____N____#",
+            "#_________#",
+            "#__#___#__#",
+            "#_________#",
+            "#__#___#__#",
+            "#_________#",
+            "#_________#",
+            "#####E#####",
+            "###########"
+        ],
+        portals: { '5,8': { to: 'overworld', x: 5, y: 3 } },
+        npcs: {
+            '5,1': {
+                name: 'Kain',
+                talk(s) {
+                    if (!s.flags.gotBfg) {
+                        if (!giveItemToPlayer('bfg9000')) {
+                            return 'Kain: "Your pack is full! Free up a slot in your inventory and speak to me again to receive a legendary weapon."';
+                        }
+                        s.flags.gotBfg = true;
+                        return 'Kain: "Greetings. My name is Kain. I have been watching you in your quest these last months. Take this weapon, it can defeat almost any enemy. Have faith, Kyle, you can defeat any enemy if you stay focused and carry a big gun."\n\n[Recebeste: BFG-9000! Equipa-a no Inventário!]';
+                    }
+                    return 'Kain: "Have faith, Kyle. Use the BFG-9000 wisely against the undead pirates."';
+                }
+            }
+        }
+    },
+
+    hermit_hut: {
+        name: 'Casa no Meio do Nada', theme: 'cave', encounters: false, width: 11, height: 10,
+        grid: [
+            "###########",
+            "#____N____#",
+            "#_________#",
+            "#__C___C__#",
+            "#_________#",
+            "#_________#",
+            "#_________#",
+            "#_________#",
+            "#####E#####",
+            "###########"
+        ],
+        portals: { '5,8': { to: 'overworld', x: 28, y: 3 } },
+        npcs: { '5,1': { name: 'Eremita', talk: () => '"Welcome to my home in the middle of nowhere. Beware the cacti, they can do some mean things to your mind. I better get indoors, the sun is toasty out here. Ohhhh 8.6.7.5..3..0..9..."' } },
+        chests: {
+            '3,3': { item: 'nachos', msg: 'Encontraste uns Nachos crocantes!' },
+            '7,3': { gold: 75, msg: 'Encontraste 75 moedas de ouro!' }
+        }
+    },
+
+    hydrianna: {
+        name: 'Hydrianna', theme: 'town', encounters: false, width: 15, height: 14,
+        grid: [
+            "TTTTTTT~TTTTTTT",
+            "T.HHH..~..HHH.T",
+            "T.HSH..~..HIH.T",
+            "T.,,,..~..,,,.T",
+            "T..N...~...N..T",
+            "T,,,,,,=,,,,,,T",
+            "T......~......T",
+            "T.HHH..~..HHH.T",
+            "T.HGH..~..,,,.T",
+            "T.,,,..~..N...T",
+            "T..N...=......T",
+            "T......,......T",
+            "TTTTTTTETTTTTTT",
+            "TTTTTTTTTTTTTTT"
+        ],
+        portals: { '7,12': { to: 'overworld', x: 15, y: 12 } },
+        npcs: {
+            '3,4':  { name: 'Guia Turístico', talk: () => '"Welcome to our beloved town, Hydrianna. We are the tourist capital of the land! A river passes right through us."' },
+            '11,4': { name: 'Guarda da Ponte', talk: () => '"Hmmm... It is our mayor\'s seal... Okay, I put the bridge down for you to use. Enjoy!"' },
+            '10,9': { name: 'Cidadão', talk: () => '"Kenny? Yes, I heard of this man. He came through here a while back. He was following an army of the undead. Those damn pirates killed off half of the tourists on their way through here!"' },
+            '3,10': { name: 'Dorminhoco', talk: () => '"ZZzzzz...."\n* This man is sleeping. Lazy bum... *' }
+        },
+        shops:  { '3,2': { name: 'Loja de Hydrianna', items: ['divineham', 'sword', 'longsword', 'metalgear', 'battlegear', 'nachos', 'curepotion', 'porthouse'] } },
+        inns:   { '11,2': { name: 'Inn de Hydrianna', cost: 40 } },
+        guilds: { '3,8': { name: 'Guilda de Hydrianna' } }
+    },
+
+    colonnia: {
+        name: 'Colonnia', theme: 'town', encounters: false, width: 15, height: 14,
+        grid: [
+            "TTTTTTTTTTTTTTT",
+            "T..HHH...HHH..T",
+            "T..HSH...HIH..T",
+            "T..,,,...,,,..T",
+            "T..N.....N....T",
+            "T.............T",
+            "T.HHH.....R...T",
+            "T.HGH....N....T",
+            "T.,,,.........T",
+            "T....,,,,,....T",
+            "T.N..,,,,,....T",
+            "T......,......T",
+            "TTTTTTTETTTTTTT",
+            "TTTTTTTTTTTTTTT"
+        ],
+        portals: { '7,12': { to: 'overworld', x: 29, y: 10 } },
+        npcs: {
+            '3,4':  { name: 'Sobrevivente', talk: () => '"Welcome to Colonnia. We are the survivers of the great siege of the Castle Aaronnia. Many years ago a horde of pirates took over our castle by force. We blew up the castle, but they still survived... As the undead."' },
+            '9,4':  { name: 'Caçador', talk: () => '"It\'s getting worse and worse around here. I was outside hunting, and I saw this guy walking up to me. It was a zombie! It\'s a sad day when the dead don\'t stay dead."' },
+            '9,7':  { name: 'Dono do Robby', talk: () => '"This is Robby, my pet Rabite. I bought him a few years ago in the town of Mana, before the explosion at Castle Aaronnia sealed off the mountain pass to the towns below."' },
+            '10,6': { name: 'Robby (Rabite)', talk: () => 'Robby: "Kupu!"' },
+            '2,10': { name: 'Mordomo', talk: () => '"Sometimes at night, when it\'s really quiet, you can hear the beating of the pirates war drums at Castle Aaronnia to the South. It\'s creepy, but they do play a mean beat."' }
+        },
+        shops:  { '4,2': { name: 'Loja de Colonnia', items: ['longsword', 'crossbow', 'emceeham', 'silverarmor', 'goldarmor', 'curepotion', 'porthouse'] } },
+        inns:   { '10,2': { name: 'Estalagem de Colonnia', cost: 55 } },
+        guilds: { '3,7': { name: 'Guilda de Colonnia' } }
+    },
+
+    aaronnia: {
+        name: 'Castelo Aaronnia', theme: 'cave', encounters: true, zoneOverride: 3, width: 15, height: 14,
+        grid: [
+            "###############",
+            "#__C___B___C__#",
+            "#_____________#",
+            "####_______####",
+            "#_____________#",
+            "#__###___###__#",
+            "#__#_______#__#",
+            "#_____________#",
+            "####___#___####",
+            "#_____________#",
+            "#__C_______C__#",
+            "#_____________#",
+            "#######E#######",
+            "###############"
+        ],
+        portals: { '7,12': { to: 'overworld', x: 26, y: 19 } },
+        bosses: { '7,1': 'pk2' },
+        chests: {
+            '3,1':  { gold: 125, msg: 'You search the treasure chests, and scrounge up 125 pieces of gold!' },
+            '11,1': { gold: 125, msg: 'You search the treasure chests, and scrounge up 125 pieces of gold!' },
+            '3,10': { item: 'curepotion', msg: 'Encontraste uma Cure Potion nas ruínas do castelo!' },
+            '11,10':{ item: 'porthouse', msg: 'Encontraste uma Portable House!' }
+        }
+    },
+
+    mana_town: {
+        name: 'Cidade de Mana', theme: 'town', encounters: false, width: 15, height: 14,
+        grid: [
+            "TTTTTTTTTTTTTTT",
+            "T..HHH...HHH..T",
+            "T..HSH...HIH..T",
+            "T..,,,...,,,..T",
+            "T..N.....N....T",
+            "T.............T",
+            "T..R...R...R..T",
+            "T.............T",
+            "T.N....R....N.T",
+            "T....,,,,,....T",
+            "T....,,,,,....T",
+            "T......,......T",
+            "TTTTTTTETTTTTTT",
+            "TTTTTTTTTTTTTTT"
+        ],
+        portals: { '7,12': { to: 'overworld', x: 17, y: 21 } },
+        npcs: {
+            '3,4':  { name: 'Criador de Rabites', talk: () => '"Welcome to the town of Mana. We specialize in pet rabites. At least we did... Lately a species of monster has emerged in the cave to the West and eats up the rabites in one gulp."' },
+            '9,4':  { name: 'Aventureiro', talk: () => '"Rumor has it that there\'s a special item in the cave to the West that can greatly benefit anyone who\'s holding it. Many have tried to get it, but the creatures in there are too strong."' },
+            '2,8':  { name: 'Viajante', talk: () => '"If you\'re traveling south, you better carry along some potions and houses. The desert is hot and the monsters are vicious."' },
+            '12,8': { name: 'Explorador', talk: () => '"If you\'re looking to get out of the land, there\'s a cave to the South-East of the desert that brings you to the exit town."' },
+            '3,6':  { name: 'Rabite', talk: () => 'Rabite: "Kupu!"' },
+            '7,6':  { name: 'Rabite', talk: () => 'Rabite: "Kupu!"' },
+            '11,6': { name: 'Rabite', talk: () => 'Rabite: "Kupu!"' },
+            '7,8':  {
+                name: 'Rabite Sortudo',
+                talk(s) {
+                    if (!s.flags.rabiteGold) {
+                        s.flags.rabiteGold = true;
+                        s.player.gold += 50;
+                        return 'Rabite: "Kupu!"\nThe rabite hops aside and you find 50 gold pieces lying on the ground!';
+                    }
+                    return 'Rabite: "Kupu! Kupu!"';
+                }
+            }
+        },
+        shops: { '4,2': { name: 'Loja de Mana', items: ['emceeham', 'twohandaxe', 'goldarmor', 'magicarmor', 'curepotion', 'porthouse'] } },
+        inns:  { '10,2': { name: 'Inn de Mana', cost: 70 } }
+    },
+
+    mana_cave: {
+        name: 'Gruta Oeste de Mana', theme: 'cave', encounters: true, zoneOverride: 4, width: 11, height: 10,
+        grid: [
+            "###########",
+            "#____C____#",
+            "#__#####__#",
+            "#_________#",
+            "###_____###",
+            "#_________#",
+            "#__#___#__#",
+            "#_________#",
+            "#####E#####",
+            "###########"
+        ],
+        portals: { '5,8': { to: 'overworld', x: 4, y: 24 } },
+        chests: { '5,1': { item: 'lifeforce', msg: 'You open the treasure chest and find a special item: Life Force!' } }
+    },
+
+    hotel_oasis: {
+        name: 'Hotel Oasis', theme: 'desert', encounters: false, width: 11, height: 10,
+        grid: [
+            "###########",
+            "#___I_____#",
+            "#_________#",
+            "E_________#",
+            "#__N___N__#",
+            "#_________#",
+            "#____N____#",
+            "#_________#",
+            "#####E#####",
+            "###########"
+        ],
+        portals: {
+            '5,8': { to: 'overworld', x: 11, y: 25 },
+            '0,3': { to: 'secret_room', x: 8, y: 4 }
+        },
+        inns: { '4,1': { name: 'Hotel Oasis (Descanso)', cost: 60 } },
+        npcs: {
+            '3,4': { name: 'Jenny', talk: () => 'Jenny: "Would you like to see my special place? Go down two from the top left corner and walk to your left. It\'s nice and dark in there, not hot like out here..."' },
+            '7,4': { name: 'Hóspede', talk: () => '"Poor Jenny... I think the sun has gotten to her. She keeps talking about her \'special place.\' It\'s too bad she\'s loony... she\'s kinda hot."' },
+            '5,6': { name: 'Rececionista', talk: () => '"Welcome to Hotel Oasis. When you get too hot outside, step in here and buy some refreshments. Sorry, we ran out of sunblock..."' }
+        }
+    },
+
+    secret_room: {
+        name: 'Sala Secreta da Jenny', theme: 'cave', encounters: false, width: 10, height: 8,
+        grid: [
+            "##########",
+            "#________#",
+            "#___N____#",
+            "#________#",
+            "#________E",
+            "#___C____#",
+            "#________#",
+            "##########"
+        ],
+        portals: { '9,4': { to: 'hotel_oasis', x: 1, y: 3 } },
+        npcs: { '4,2': { name: 'Nota Secreta', talk: () => 'What\'s this note? ...\n\n"No Bones About it: Director\'s Cut"\n"Version 1.0 for Kyle\'s Quest 3.1"\n"Copyright : 1998 : Robert Denner"' } },
+        chests: { '4,5': { item: 'porthouse', msg: 'Encontraste uma Portable House escondida na sala secreta!' } }
+    },
+
+    final_exit: {
+        name: 'Passagem Final', theme: 'cave', encounters: false, width: 11, height: 10,
+        grid: [
+            "###########",
+            "#____E____#",
+            "#_________#",
+            "#____B____#",
+            "#_________#",
+            "#__#___#__#",
+            "#_________#",
+            "#_________#",
+            "#####E#####",
+            "###########"
+        ],
+        portals: {
+            '5,8': { to: 'overworld', x: 27, y: 24 },
+            '5,1': { to: 'ENDING', x: 0, y: 0 }
+        },
+        bosses: { '5,3': 'pk3' }
+    }
+};
+
+// ============================================================================
+// 4. ESTADO DO JOGO
+// ============================================================================
+
+function createInitialState() {
+    return {
+        mode: 'TITLE', // TITLE, MAP, DIALOG, BATTLE, MODAL, ENDING
+        mapId: 'overworld',
+        px: 8, py: 19,
+        dir: 'down',
+        stepsSinceBattle: 0,
+        flags: {
+            pk1Defeated: false,
+            pk2Defeated: false,
+            pk3Defeated: false,
+            gotRing: false,
+            bridgeOpen: false,
+            gotBfg: false,
+            rabiteGold: false
+        },
+        openedChests: {},
+        player: {
+            hp: 30, maxHp: 30,
+            sp: 12, maxSp: 12,
+            str: 7, agl: 6, int: 6,
+            exp: 0, level: 1,
+            trainPts: 2,
+            gold: 60,
+            weapon: { ...ITEMS_DB.knife },
+            armor: { ...ITEMS_DB.tshirt },
+            inventory: [{ ...ITEMS_DB.chocmilk }, { ...ITEMS_DB.chocmilk }],
+            spells: [{ ...SPELLS_DB[0] }]
+        },
+        dialog: null,
+        battle: null
+    };
+}
+
+let state = createInitialState();
+
+function expForNextLevel(lvl) {
+    return Math.floor(35 * Math.pow(lvl, 1.75));
+}
+
+function rollDice(n, s) {
+    let t = 0;
+    for (let i = 0; i < n; i++) t += Math.floor(Math.random() * s) + 1;
+    return t;
+}
+
+function giveItemToPlayer(itemId, force = false) {
+    const tpl = ITEMS_DB[itemId];
+    if (!tpl) return false;
+    if (!force && state.player.inventory.length >= 10) {
+        showToast('Inventário cheio (máx. 10)!');
+        return false;
+    }
+    state.player.inventory.push({ ...tpl });
+    return true;
+}
+
+function checkLevelUp() {
+    let up = false;
+    while (state.player.exp >= expForNextLevel(state.player.level)) {
+        state.player.level++;
+        state.player.maxHp += 6 + Math.floor(Math.random() * 5);
+        state.player.hp = state.player.maxHp;
+        state.player.maxSp += 3 + Math.floor(Math.random() * 3);
+        state.player.sp = state.player.maxSp;
+        state.player.str++;
+        state.player.agl++;
+        state.player.int++;
+        state.player.trainPts += 3;
+        up = true;
+    }
+    if (up) Sound.levelUp();
+    return up;
+}
+
+// ============================================================================
+// 5. MOTOR 3D THREE.JS (VOXEL COLORIDO + PALCO DE BATALHA 3D)
+// ============================================================================
+
+let scene, camera, renderer;
+let worldGroup, battleGroup, fxGroup;
+let kyleMesh, kyleWeaponMesh, kyleTorch;
+let battleEnemyMesh = null, battleKyleMesh = null;
+let dirLight, ambLight;
+
+// Listas de objetos animados
+let animatedWater = [];
+let animatedFloats = [];
+let animatedRabites = [];
+let dynamicParticles = [];
+
+// Controlo suave de movimento & câmara orbital
+const kyleVisual = { x: 8, z: 19, targetX: 8, targetZ: 19, rotY: 0, hop: 0 };
+const camCtrl = {
+    yaw: 0,
+    pitch: 0.78,
+    dist: 10.5,
+    dragging: false,
+    lastX: 0,
+    lastY: 0
+};
+
+// Materiais partilhados (para alta performance)
+const MAT = {};
+function initMaterials() {
+    const m = (color, opts = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.78, metalness: 0.08, ...opts });
+    MAT.grass1 = m(0x4ade80);
+    MAT.grass2 = m(0x22c55e);
+    MAT.dirt   = m(0xd6b27c);
+    MAT.sand1  = m(0xfde047);
+    MAT.sand2  = m(0xfacc15);
+    MAT.water  = m(0x0ea5e9, { roughness: 0.25, metalness: 0.2, transparent: true, opacity: 0.88 });
+    MAT.wood   = m(0x92400e);
+    MAT.plank  = m(0xb45309);
+    MAT.leaf1  = m(0x15803d);
+    MAT.leaf2  = m(0x166534);
+    MAT.rock   = m(0x64748b);
+    MAT.rockDk = m(0x334155);
+    MAT.snow   = m(0xf8fafc);
+    MAT.wall   = m(0x475569);
+    MAT.floor  = m(0x1e293b);
+    MAT.house  = m(0xfef3c7);
+    MAT.roofR  = m(0xdc2626);
+    MAT.roofB  = m(0x2563eb);
+    MAT.roofG  = m(0x9333ea);
+    MAT.roofY  = m(0xd97706);
+    MAT.gold   = m(0xfbbf24, { metalness: 0.6, roughness: 0.3 });
+    MAT.portal = m(0x34d399, { emissive: 0x059669, emissiveIntensity: 0.6 });
+    MAT.skin   = m(0xfdba74);
+    MAT.skinDk = m(0xea9a58);
+    MAT.tunic  = m(0x2563eb);
+    MAT.cape   = m(0xdc2626);
+    MAT.steel  = m(0xcbd5e1, { metalness: 0.7, roughness: 0.25 });
+    MAT.silver = m(0xe2e8f0, { metalness: 0.8, roughness: 0.2 });
+    MAT.plasma = m(0x22d3ee, { emissive: 0x06b6d4, emissiveIntensity: 0.9 });
+    MAT.black  = m(0x0f172a);
+    MAT.white  = m(0xffffff);
+    MAT.cactus = m(0x16a34a);
+    MAT.rabite = m(0xf59e0b);
+    MAT.cream  = m(0xfef3c7);
+    MAT.pink   = m(0xf472b6);
+    MAT.blush  = m(0xfb7185);
+    MAT.hair   = m(0x78350f);
+    MAT.hairDk = m(0x292524);
+    MAT.blonde = m(0xfacc15);
+    MAT.grey   = m(0x94a3b8);
+    MAT.leather= m(0x7c2d12);
+    MAT.crimson= m(0xb91c1c);
+    MAT.purple = m(0x7c3aed);
+    MAT.teal   = m(0x0d9488);
+    MAT.orange = m(0xf97316);
+    MAT.bone   = m(0xf1f5f9, { roughness: 0.6 });
+    MAT.parchment = m(0xfde68a, { roughness: 0.85 });
+    MAT.eyeRed = m(0xef4444, { emissive: 0xdc2626, emissiveIntensity: 0.8 });
+    MAT.eyeGlow= m(0xfef08a, { emissive: 0xf59e0b, emissiveIntensity: 0.8 });
+    MAT.window = m(0xfef08a, { emissive: 0xf59e0b, emissiveIntensity: 0.45, roughness: 0.35 });
+    MAT.coinRim= m(0xd97706, { metalness: 0.65, roughness: 0.3 });
+}
+
+// Auxiliar rápido de caixa 3D
+function makeBox(w, h, d, mat, x = 0, y = 0, z = 0, castShadow = true) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = castShadow;
+    mesh.receiveShadow = true;
+    return mesh;
+}
+
+// Auxiliar para construir rosto em estilo blocos (olhos, sobrancelhas, nariz, orelhas, boca)
+function addBlockFace(group, headY, headSize, opts = {}) {
+    const hz = headSize / 2;
+    const eyeY = headY + 0.02;
+    const eyeX = headSize * 0.23;
+
+    // Orelhas laterais
+    group.add(makeBox(0.06, 0.11, 0.08, opts.skinMat || MAT.skin, -hz - 0.02, headY, 0, false));
+    group.add(makeBox(0.06, 0.11, 0.08, opts.skinMat || MAT.skin,  hz + 0.02, headY, 0, false));
+
+    // Olhos (ou olhos fechados para dorminhocos / visor para Kain)
+    if (opts.visor) {
+        group.add(makeBox(headSize * 0.86, 0.10, 0.06, MAT.plasma, 0, eyeY, hz + 0.02, false));
+    } else if (opts.sleeping) {
+        group.add(makeBox(0.09, 0.025, 0.03, MAT.black, -eyeX, eyeY, hz + 0.015, false));
+        group.add(makeBox(0.09, 0.025, 0.03, MAT.black,  eyeX, eyeY, hz + 0.015, false));
+    } else {
+        // Esclera + pupila + sobrancelha
+        group.add(makeBox(0.085, 0.085, 0.025, MAT.white, -eyeX, eyeY, hz + 0.012, false));
+        group.add(makeBox(0.085, 0.085, 0.025, MAT.white,  eyeX, eyeY, hz + 0.012, false));
+        group.add(makeBox(0.045, 0.055, 0.03,  MAT.black, -eyeX + 0.008, eyeY - 0.005, hz + 0.02, false));
+        group.add(makeBox(0.045, 0.055, 0.03,  MAT.black,  eyeX - 0.008, eyeY - 0.005, hz + 0.02, false));
+        const browMat = opts.browMat || MAT.hair;
+        group.add(makeBox(0.09, 0.028, 0.03, browMat, -eyeX, eyeY + 0.065, hz + 0.018, false));
+        group.add(makeBox(0.09, 0.028, 0.03, browMat,  eyeX, eyeY + 0.065, hz + 0.018, false));
+    }
+
+    // Nariz e bochechas
+    group.add(makeBox(0.05, 0.055, 0.045, MAT.skinDk, 0, headY - 0.04, hz + 0.02, false));
+    if (opts.blush) {
+        group.add(makeBox(0.06, 0.035, 0.02, MAT.blush, -eyeX - 0.03, headY - 0.05, hz + 0.01, false));
+        group.add(makeBox(0.06, 0.035, 0.02, MAT.blush,  eyeX + 0.03, headY - 0.05, hz + 0.01, false));
+    }
+
+    // Boca / Bigode / Barba
+    if (opts.beard) {
+        group.add(makeBox(headSize * 0.72, 0.22, 0.10, opts.beardMat || MAT.white, 0, headY - 0.16, hz + 0.02, false));
+        group.add(makeBox(headSize * 0.44, 0.12, 0.10, opts.beardMat || MAT.white, 0, headY - 0.28, hz + 0.01, false));
+    } else if (opts.moustache) {
+        group.add(makeBox(0.18, 0.045, 0.04, opts.browMat || MAT.hair, 0, headY - 0.085, hz + 0.025, false));
+    } else if (!opts.visor) {
+        group.add(makeBox(0.10, 0.028, 0.025, MAT.leather, 0, headY - 0.10, hz + 0.014, false));
+    }
+}
+
+// Constrói o modelo 3D detalhado do herói Kyle (em estilo blocos)
+function buildKyleModel() {
+    const g = new THREE.Group();
+
+    // Pernas articuladas com botas
+    const leftLeg = new THREE.Group();
+    leftLeg.position.set(-0.11, 0.34, 0);
+    leftLeg.add(makeBox(0.15, 0.24, 0.16, MAT.rockDk, 0, -0.12, 0));
+    leftLeg.add(makeBox(0.17, 0.12, 0.22, MAT.leather, 0, -0.28, 0.02));
+    g.add(leftLeg);
+
+    const rightLeg = new THREE.Group();
+    rightLeg.position.set(0.11, 0.34, 0);
+    rightLeg.add(makeBox(0.15, 0.24, 0.16, MAT.rockDk, 0, -0.12, 0));
+    rightLeg.add(makeBox(0.17, 0.12, 0.22, MAT.leather, 0, -0.28, 0.02));
+    g.add(rightLeg);
+
+    // Torso, cinto com fivela dourada e capa vermelha
+    const torsoMesh = makeBox(0.42, 0.44, 0.26, MAT.tunic, 0, 0.56, 0);
+    g.add(torsoMesh);
+    g.add(makeBox(0.44, 0.08, 0.28, MAT.leather, 0, 0.39, 0));
+    g.add(makeBox(0.11, 0.09, 0.05, MAT.gold, 0, 0.39, 0.145, false));
+
+    // Capa com fecho dourado nas costas
+    g.add(makeBox(0.38, 0.48, 0.06, MAT.cape, 0, 0.50, -0.16));
+    g.add(makeBox(0.44, 0.07, 0.30, MAT.cape, 0, 0.75, -0.01));
+    g.add(makeBox(0.10, 0.07, 0.05, MAT.gold, 0, 0.75, 0.145, false));
+
+    // Ombreiras dinâmicas (visíveis com armaduras pesadas)
+    const armorGroup = new THREE.Group();
+    g.add(armorGroup);
+
+    // Braço Esquerdo + Escudo Heráldico
+    const leftArm = new THREE.Group();
+    leftArm.position.set(-0.29, 0.70, 0);
+    leftArm.add(makeBox(0.14, 0.34, 0.15, MAT.tunic, 0, -0.14, 0));
+    leftArm.add(makeBox(0.13, 0.11, 0.13, MAT.skin,  0, -0.33, 0.02));
+    // Escudo azul/dourado preso ao braço esquerdo
+    leftArm.add(makeBox(0.06, 0.30, 0.26, MAT.steel, -0.09, -0.22, 0.06));
+    leftArm.add(makeBox(0.07, 0.22, 0.18, MAT.tunic, -0.10, -0.22, 0.06, false));
+    leftArm.add(makeBox(0.08, 0.14, 0.05, MAT.gold,  -0.105, -0.22, 0.06, false));
+    leftArm.add(makeBox(0.08, 0.05, 0.12, MAT.gold,  -0.105, -0.20, 0.06, false));
+    g.add(leftArm);
+
+    // Braço Direito + Ponto de encaixe da Arma 3D
+    const rightArm = new THREE.Group();
+    rightArm.position.set(0.29, 0.70, 0);
+    rightArm.add(makeBox(0.14, 0.34, 0.15, MAT.tunic, 0, -0.14, 0));
+    rightArm.add(makeBox(0.13, 0.11, 0.13, MAT.skin,  0, -0.33, 0.02));
+    const weaponAnchor = new THREE.Group();
+    weaponAnchor.position.set(0.03, -0.33, 0.12);
+    rightArm.add(weaponAnchor);
+    g.add(rightArm);
+
+    // Cabeça + Rosto Expressivo + Cabelo Loiro + Faixa Vermelha
+    const headY = 0.99;
+    const headSize = 0.38;
+    g.add(makeBox(headSize, headSize, headSize, MAT.skin, 0, headY, 0));
+    addBlockFace(g, headY, headSize, { browMat: MAT.hair, blush: true });
+
+    // Cabelo loiro em camadas
+    g.add(makeBox(0.42, 0.14, 0.42, MAT.blonde, 0, headY + 0.17, -0.01));
+    g.add(makeBox(0.42, 0.24, 0.14, MAT.blonde, 0, headY + 0.04, -0.16));
+    g.add(makeBox(0.10, 0.12, 0.08, MAT.blonde, -0.14, headY + 0.12, 0.18));
+    g.add(makeBox(0.12, 0.10, 0.08, MAT.blonde,  0.10, headY + 0.13, 0.18));
+
+    // Faixa vermelha na testa com gema dourada
+    g.add(makeBox(0.43, 0.075, 0.43, MAT.cape, 0, headY + 0.11, 0));
+    g.add(makeBox(0.09, 0.075, 0.05, MAT.gold, 0, headY + 0.11, 0.21, false));
+    g.add(makeBox(0.08, 0.16, 0.04, MAT.cape, 0.08, headY + 0.04, -0.23, false));
+
+    g.userData = { leftLeg, rightLeg, leftArm, rightArm, torsoMesh, armorGroup, weaponAnchor };
+    updateKyleWeaponVisual(g);
+    return g;
+}
+
+// Atualiza o visual 3D da arma e armadura equipadas no Kyle
+function updateKyleWeaponVisual(kyleGroup) {
+    if (!kyleGroup || !kyleGroup.userData || !kyleGroup.userData.weaponAnchor) return;
+    const { weaponAnchor, torsoMesh, armorGroup } = kyleGroup.userData;
+
+    // 1. Visual da Armadura
+    const arm = state.player.armor;
+    while (armorGroup.children.length) armorGroup.remove(armorGroup.children[0]);
+    if (torsoMesh) {
+        if (!arm || arm.id === 'tshirt') torsoMesh.material = MAT.tunic;
+        else if (arm.id === 'jacket' || arm.id === 'bomber') torsoMesh.material = MAT.leather;
+        else if (arm.id === 'joxer') torsoMesh.material = MAT.teal;
+        else if (arm.id === 'metalgear' || arm.id === 'battlegear') torsoMesh.material = MAT.steel;
+        else if (arm.id === 'silverarmor') torsoMesh.material = MAT.silver;
+        else if (arm.id === 'goldarmor') torsoMesh.material = MAT.gold;
+        else if (arm.id === 'magicarmor') torsoMesh.material = MAT.purple;
+        else torsoMesh.material = MAT.tunic;
+    }
+    if (arm && ['metalgear', 'battlegear', 'silverarmor', 'goldarmor', 'magicarmor'].includes(arm.id)) {
+        const padMat = arm.id === 'goldarmor' ? MAT.gold : arm.id === 'magicarmor' ? MAT.purple : MAT.silver;
+        armorGroup.add(makeBox(0.18, 0.12, 0.22, padMat, -0.30, 0.76, 0));
+        armorGroup.add(makeBox(0.18, 0.12, 0.22, padMat,  0.30, 0.76, 0));
+    }
+
+    // 2. Visual da Arma
+    while (weaponAnchor.children.length) weaponAnchor.remove(weaponAnchor.children[0]);
+    const w = state.player.weapon;
+    if (!w) return;
+
+    const id = w.id;
+    if (id === 'bfg9000') {
+        // BFG-9000: Canhão de plasma pesado futurista com núcleo brilhante!
+        weaponAnchor.add(makeBox(0.20, 0.20, 0.68, MAT.rockDk, 0.04, 0.06, 0.22));
+        weaponAnchor.add(makeBox(0.24, 0.14, 0.26, MAT.steel,  0.04, 0.08, 0.42));
+        weaponAnchor.add(makeBox(0.14, 0.14, 0.34, MAT.plasma, 0.04, 0.12, 0.28, false));
+        weaponAnchor.add(makeBox(0.16, 0.16, 0.08, MAT.plasma, 0.04, 0.06, 0.56, false));
+    } else if (id === 'bow' || id === 'crossbow' || id === 'slingshot') {
+        weaponAnchor.add(makeBox(0.06, 0.58, 0.08, MAT.wood, 0.02, 0.10, 0.14));
+        weaponAnchor.add(makeBox(0.04, 0.12, 0.18, MAT.wood, 0.02, 0.36, 0.06));
+        weaponAnchor.add(makeBox(0.04, 0.12, 0.18, MAT.wood, 0.02, -0.16, 0.06));
+        weaponAnchor.add(makeBox(0.02, 0.52, 0.02, MAT.white, 0.02, 0.10, 0.0, false));
+    } else if (id === 'hatchet' || id === 'twohandaxe') {
+        const len = id === 'twohandaxe' ? 0.78 : 0.48;
+        weaponAnchor.add(makeBox(0.06, len, 0.06, MAT.wood, 0, len * 0.4, 0.08));
+        weaponAnchor.add(makeBox(0.05, 0.22, 0.24, MAT.steel, 0, len * 0.72, 0.18));
+        if (id === 'twohandaxe') {
+            weaponAnchor.add(makeBox(0.05, 0.22, 0.20, MAT.steel, 0, len * 0.72, -0.02));
+        }
+    } else if (id === 'divineham' || id === 'emceeham' || id === 'club') {
+        const headMat = id === 'divineham' ? MAT.gold : id === 'emceeham' ? MAT.silver : MAT.wood;
+        weaponAnchor.add(makeBox(0.06, 0.56, 0.06, MAT.wood, 0, 0.22, 0.08));
+        weaponAnchor.add(makeBox(0.20, 0.20, 0.30, headMat, 0, 0.48, 0.08));
+    } else if (id === 'staff' || id === 'metalbo') {
+        const sMat = id === 'metalbo' ? MAT.steel : MAT.wood;
+        weaponAnchor.add(makeBox(0.06, 0.92, 0.06, sMat, 0.02, 0.24, 0.08));
+        weaponAnchor.add(makeBox(0.11, 0.11, 0.11, MAT.gold, 0.02, 0.70, 0.08, false));
+    } else {
+        // Facas e Espadas (Knife, Dagger, Short Sword, Sword, Long Sword)
+        const bladeLen = id === 'longsword' ? 0.72 : id === 'sword' ? 0.58 : id === 'shortsword' ? 0.46 : 0.32;
+        const bMat = id === 'longsword' ? MAT.silver : MAT.steel;
+        weaponAnchor.add(makeBox(0.05, 0.14, 0.06, MAT.wood, 0, 0.02, 0.05));
+        weaponAnchor.add(makeBox(0.18, 0.05, 0.08, MAT.gold, 0, 0.10, 0.08));
+        weaponAnchor.add(makeBox(0.06, bladeLen, 0.04, bMat, 0, 0.12 + bladeLen / 2, 0.08));
+    }
+}
+
+// Constrói NPCs únicos em blocos com rostos e adereços próprios por papel
+function buildNpcModel(npcData, x, z) {
+    const g = new THREE.Group();
+    const name = (npcData && npcData.name) ? npcData.name : 'Aldeão';
+    const low = name.toLowerCase();
+
+    // Notas de papel (Nota de Kenny / Nota Secreta) -> Pedestal com pergaminho selado!
+    if (low.includes('nota')) {
+        g.add(makeBox(0.46, 0.12, 0.46, MAT.wood, 0, 0.06, 0));
+        g.add(makeBox(0.26, 0.46, 0.26, MAT.wood, 0, 0.35, 0));
+        g.add(makeBox(0.48, 0.08, 0.42, MAT.plank, 0, 0.62, 0));
+        const scroll = makeBox(0.32, 0.05, 0.24, MAT.parchment, 0, 0.68, 0, false);
+        scroll.rotation.y = 0.18;
+        g.add(scroll);
+        g.add(makeBox(0.08, 0.04, 0.08, MAT.crimson, 0.04, 0.71, 0.04, false));
+        g.position.set(x, 0, z);
+        return g;
+    }
+
+    // Cores de roupa e cabelo por papel
+    let tunicMat = MAT.teal;
+    let hairMat = MAT.hair;
+    const faceOpts = { blush: false };
+
+    if (low.includes('taberneiro')) { tunicMat = MAT.wood; faceOpts.moustache = true; }
+    else if (low.includes('presidente')) { tunicMat = MAT.black; hairMat = MAT.grey; faceOpts.moustache = true; }
+    else if (low.includes('kain')) { tunicMat = MAT.rockDk; hairMat = MAT.black; faceOpts.visor = true; }
+    else if (low.includes('guarda')) { tunicMat = MAT.steel; hairMat = MAT.hairDk; }
+    else if (low.includes('marinheiro')) { tunicMat = MAT.roofB; hairMat = MAT.hair; }
+    else if (low.includes('sábio') || low.includes('eremita')) { tunicMat = MAT.purple; hairMat = MAT.white; faceOpts.beard = true; }
+    else if (low.includes('dorminhoco')) { tunicMat = MAT.roofB; hairMat = MAT.hair; faceOpts.sleeping = true; }
+    else if (low.includes('jenny')) { tunicMat = MAT.pink; hairMat = MAT.blonde; faceOpts.blush = true; }
+    else if (low.includes('caçador') || low.includes('explorador')) { tunicMat = MAT.leaf1; hairMat = MAT.hairDk; }
+    else {
+        const palette = [MAT.teal, MAT.roofY, MAT.crimson, MAT.roofB, MAT.leaf2];
+        tunicMat = palette[(x + z) % palette.length];
+        hairMat = (x + z) % 2 === 0 ? MAT.hair : MAT.hairDk;
+    }
+    faceOpts.browMat = hairMat;
+
+    // Pernas & Botas
+    g.add(makeBox(0.14, 0.30, 0.15, MAT.rockDk, -0.10, 0.15, 0));
+    g.add(makeBox(0.14, 0.30, 0.15, MAT.rockDk,  0.10, 0.15, 0));
+
+    // Corpo & Braços
+    g.add(makeBox(0.40, 0.44, 0.24, tunicMat, 0, 0.52, 0));
+    g.add(makeBox(0.13, 0.34, 0.14, tunicMat, -0.27, 0.54, 0));
+    g.add(makeBox(0.13, 0.34, 0.14, tunicMat,  0.27, 0.54, 0));
+    g.add(makeBox(0.11, 0.09, 0.11, MAT.skin, -0.27, 0.34, 0.02));
+    g.add(makeBox(0.11, 0.09, 0.11, MAT.skin,  0.27, 0.34, 0.02));
+
+    // Cabeça & Rosto
+    const headY = 0.93;
+    const headSize = 0.36;
+    g.add(makeBox(headSize, headSize, headSize, MAT.skin, 0, headY, 0));
+    addBlockFace(g, headY, headSize, faceOpts);
+    g.add(makeBox(0.39, 0.12, 0.39, hairMat, 0, headY + 0.15, -0.01));
+    g.add(makeBox(0.38, 0.20, 0.12, hairMat, 0, headY + 0.03, -0.14));
+
+    // Adereços específicos por personagem
+    if (low.includes('taberneiro')) {
+        // Avental branco e caneca de cerveja espumosa
+        g.add(makeBox(0.32, 0.38, 0.05, MAT.white, 0, 0.44, 0.12, false));
+        g.add(makeBox(0.12, 0.15, 0.12, MAT.gold,  0.30, 0.40, 0.14));
+        g.add(makeBox(0.13, 0.05, 0.13, MAT.white, 0.30, 0.49, 0.14, false));
+    } else if (low.includes('presidente')) {
+        // Cartola preta, gravata-laço vermelha e monóculo dourado
+        g.add(makeBox(0.48, 0.05, 0.48, MAT.black, 0, headY + 0.21, 0));
+        g.add(makeBox(0.30, 0.28, 0.30, MAT.black, 0, headY + 0.36, 0));
+        g.add(makeBox(0.31, 0.05, 0.31, MAT.crimson, 0, headY + 0.25, 0, false));
+        g.add(makeBox(0.14, 0.06, 0.04, MAT.crimson, 0, 0.69, 0.13, false));
+        g.add(makeBox(0.09, 0.09, 0.03, MAT.gold, 0.09, headY + 0.02, 0.20, false));
+    } else if (low.includes('kain')) {
+        // Ombreiras táticas e canhão plasma nas costas
+        g.add(makeBox(0.18, 0.12, 0.22, MAT.steel, -0.28, 0.72, 0));
+        g.add(makeBox(0.18, 0.12, 0.22, MAT.steel,  0.28, 0.72, 0));
+        const cannon = makeBox(0.16, 0.72, 0.16, MAT.rock, 0.08, 0.66, -0.22);
+        cannon.rotation.z = -0.35;
+        g.add(cannon);
+        g.add(makeBox(0.12, 0.18, 0.18, MAT.plasma, 0.18, 0.96, -0.22, false));
+    } else if (low.includes('guarda')) {
+        // Elmo com crista vermelha e lança
+        g.add(makeBox(0.40, 0.16, 0.40, MAT.steel, 0, headY + 0.14, 0));
+        g.add(makeBox(0.08, 0.14, 0.36, MAT.crimson, 0, headY + 0.26, 0));
+        g.add(makeBox(0.05, 1.32, 0.05, MAT.wood, 0.34, 0.66, 0.06));
+        g.add(makeBox(0.09, 0.24, 0.05, MAT.silver, 0.34, 1.38, 0.06));
+    } else if (low.includes('marinheiro')) {
+        // Boné de marinheiro branco com fita azul
+        g.add(makeBox(0.40, 0.12, 0.40, MAT.white, 0, headY + 0.20, 0));
+        g.add(makeBox(0.41, 0.04, 0.41, MAT.roofB, 0, headY + 0.16, 0, false));
+        g.add(makeBox(0.36, 0.08, 0.26, MAT.white, 0, 0.66, 0, false));
+    } else if (low.includes('sábio') || low.includes('eremita')) {
+        // Chapéu de mago pontiagudo e cajado com cristal
+        g.add(makeBox(0.50, 0.05, 0.50, MAT.purple, 0, headY + 0.20, 0));
+        g.add(makeBox(0.32, 0.20, 0.32, MAT.purple, 0, headY + 0.31, 0));
+        g.add(makeBox(0.18, 0.18, 0.18, MAT.purple, 0, headY + 0.47, 0));
+        g.add(makeBox(0.06, 1.15, 0.06, MAT.wood, 0.34, 0.58, 0.06));
+        g.add(makeBox(0.14, 0.14, 0.14, MAT.plasma, 0.34, 1.22, 0.06, false));
+    } else if (low.includes('dorminhoco')) {
+        // Gorro de dormir com pompom branco e "Z" flutuante
+        g.add(makeBox(0.38, 0.14, 0.38, MAT.roofB, 0, headY + 0.18, -0.02));
+        g.add(makeBox(0.22, 0.14, 0.26, MAT.roofB, 0.08, headY + 0.24, -0.14));
+        g.add(makeBox(0.10, 0.10, 0.10, MAT.white, 0.12, headY + 0.22, -0.28, false));
+        const zMark = new THREE.Group();
+        zMark.add(makeBox(0.16, 0.04, 0.04, MAT.white, 0, 0.08, 0, false));
+        zMark.add(makeBox(0.16, 0.04, 0.04, MAT.white, 0, -0.08, 0, false));
+        zMark.add(makeBox(0.06, 0.12, 0.04, MAT.white, 0, 0, 0, false));
+        zMark.position.set(0.24, headY + 0.48, 0);
+        g.add(zMark);
+    } else if (low.includes('jenny')) {
+        // Cabelo loiro comprido e laço cor-de-rosa
+        g.add(makeBox(0.42, 0.38, 0.14, MAT.blonde, 0, headY - 0.06, -0.15));
+        g.add(makeBox(0.10, 0.28, 0.12, MAT.blonde, -0.18, headY - 0.06, 0.06));
+        g.add(makeBox(0.10, 0.28, 0.12, MAT.blonde,  0.18, headY - 0.06, 0.06));
+        g.add(makeBox(0.22, 0.09, 0.08, MAT.crimson, 0, headY + 0.23, 0.02, false));
+    }
+
+    g.position.set(x, 0, z);
+    return g;
+}
+
+// Constrói o modelo 3D fofo e saltitante de um Rabite ("Kupu!")
+function buildRabiteModel(isLucky, x, z) {
+    const rabG = new THREE.Group();
+    // Corpo fofo e barriga creme
+    rabG.add(makeBox(0.46, 0.38, 0.44, MAT.rabite, 0, 0.23, 0));
+    rabG.add(makeBox(0.32, 0.24, 0.06, MAT.cream,  0, 0.20, 0.21, false));
+    // Patinhas e cauda felpuda
+    rabG.add(makeBox(0.12, 0.08, 0.16, MAT.orange, -0.14, 0.04, 0.10));
+    rabG.add(makeBox(0.12, 0.08, 0.16, MAT.orange,  0.14, 0.04, 0.10));
+    rabG.add(makeBox(0.14, 0.14, 0.14, MAT.cream,   0, 0.20, -0.26));
+    // Orelhas compridas com interior cor-de-rosa
+    rabG.add(makeBox(0.12, 0.34, 0.10, MAT.rabite, -0.14, 0.56, -0.02));
+    rabG.add(makeBox(0.12, 0.34, 0.10, MAT.rabite,  0.14, 0.56, -0.02));
+    rabG.add(makeBox(0.06, 0.22, 0.04, MAT.pink,   -0.14, 0.54, 0.03, false));
+    rabG.add(makeBox(0.06, 0.22, 0.04, MAT.pink,    0.14, 0.54, 0.03, false));
+    // Olhos expressivos e focinho
+    rabG.add(makeBox(0.08, 0.09, 0.04, MAT.black, -0.11, 0.28, 0.22, false));
+    rabG.add(makeBox(0.08, 0.09, 0.04, MAT.black,  0.11, 0.28, 0.22, false));
+    rabG.add(makeBox(0.03, 0.03, 0.05, MAT.white, -0.10, 0.30, 0.23, false));
+    rabG.add(makeBox(0.03, 0.03, 0.05, MAT.white,  0.12, 0.30, 0.23, false));
+    rabG.add(makeBox(0.06, 0.05, 0.05, MAT.pink,   0, 0.22, 0.23, false));
+    // Coroa dourada para o Rabite Sortudo
+    if (isLucky) {
+        rabG.add(makeBox(0.20, 0.08, 0.20, MAT.gold, 0, 0.46, 0));
+        rabG.add(makeBox(0.05, 0.07, 0.05, MAT.gold, -0.07, 0.52, 0.07, false));
+        rabG.add(makeBox(0.05, 0.07, 0.05, MAT.gold,  0.07, 0.52, 0.07, false));
+        rabG.add(makeBox(0.05, 0.07, 0.05, MAT.gold,  0,    0.53, -0.07, false));
+    }
+    rabG.position.set(x, 0, z);
+    return rabG;
+}
+
+// Constrói ícones 3D flutuantes apropriados em blocos para Loja (S), Estalagem (I) e Guilda (G)
+function buildBuildingIcon3D(type) {
+    const g = new THREE.Group();
+
+    if (type === 'S') {
+        // Loja: Moeda de ouro 3D com símbolo "$" em relevo em ambas as faces
+        g.add(makeBox(0.46, 0.34, 0.10, MAT.gold, 0, 0, 0));
+        g.add(makeBox(0.34, 0.46, 0.10, MAT.gold, 0, 0, 0));
+        [1, -1].forEach((side) => {
+            const faceZ = side * 0.052;
+            const symZ = side * 0.066;
+            g.add(makeBox(0.30, 0.30, 0.02, MAT.coinRim, 0, 0, faceZ, false));
+            // Símbolo "$" em blocos (orientado corretamente de frente e de trás)
+            g.add(makeBox(0.048, 0.28, 0.02, MAT.white, 0, 0, symZ, false));
+            g.add(makeBox(0.18, 0.044, 0.02, MAT.white, 0, 0.088, symZ, false));
+            g.add(makeBox(0.18, 0.044, 0.02, MAT.white, 0, 0, symZ, false));
+            g.add(makeBox(0.18, 0.044, 0.02, MAT.white, 0, -0.088, symZ, false));
+            g.add(makeBox(0.044, 0.09, 0.02, MAT.white, -0.068 * side, 0.044, symZ, false));
+            g.add(makeBox(0.044, 0.09, 0.02, MAT.white,  0.068 * side, -0.044, symZ, false));
+        });
+    } else if (type === 'I') {
+        // Estalagem / Inn: Cama 3D acolhedora com cabeceira, almofada e cobertor azul + estrela dourada
+        g.add(makeBox(0.56, 0.09, 0.36, MAT.wood,  0, -0.09, 0));
+        g.add(makeBox(0.08, 0.28, 0.38, MAT.wood, -0.26, 0.05, 0)); // Cabeceira
+        g.add(makeBox(0.06, 0.16, 0.38, MAT.wood,  0.26, -0.01, 0)); // Peseira
+        g.add(makeBox(0.46, 0.08, 0.32, MAT.white, 0, -0.01, 0)); // Colchão
+        g.add(makeBox(0.14, 0.08, 0.26, MAT.cream, -0.14, 0.06, 0)); // Almofada
+        g.add(makeBox(0.32, 0.10, 0.34, MAT.roofB,  0.08, 0.04, 0)); // Cobertor azul
+        g.add(makeBox(0.06, 0.11, 0.35, MAT.white, -0.06, 0.045, 0, false)); // Dobra branca
+        // Pequena estrela/lua dourada de descanso acima da cama
+        g.add(makeBox(0.12, 0.12, 0.06, MAT.eyeGlow, -0.14, 0.26, 0, false));
+    } else if (type === 'G') {
+        // Guilda de Treino: Escudo heráldico roxo/dourado com duas espadas cruzadas
+        g.add(makeBox(0.34, 0.32, 0.10, MAT.purple, 0, 0.04, 0));
+        g.add(makeBox(0.22, 0.12, 0.10, MAT.purple, 0, -0.16, 0));
+        g.add(makeBox(0.38, 0.06, 0.12, MAT.gold,   0, 0.20, 0));
+        // Emblema em cruz dourado no escudo
+        g.add(makeBox(0.08, 0.22, 0.12, MAT.gold, 0, 0.01, 0, false));
+        g.add(makeBox(0.20, 0.07, 0.12, MAT.gold, 0, 0.05, 0, false));
+        // Duas espadas de aço cruzadas atrás do escudo
+        [-1, 1].forEach((dir) => {
+            const sword = new THREE.Group();
+            sword.rotation.z = dir * 0.65;
+            sword.add(makeBox(0.065, 0.56, 0.045, MAT.steel, 0, 0.08, 0));
+            sword.add(makeBox(0.18,  0.05, 0.065, MAT.gold,  0, -0.15, 0));
+            sword.add(makeBox(0.05,  0.12, 0.045, MAT.wood,  0, -0.23, 0));
+            g.add(sword);
+        });
+    }
+
+    return g;
+}
+
+// Constrói modelos 3D Voxel detalhados e únicos para cada um dos 14 Monstros!
+function buildMonster3D(monsterId) {
+    const g = new THREE.Group();
+    const m = MONSTERS_DB[monsterId] || MONSTERS_DB.slime;
+    const baseMat = new THREE.MeshStandardMaterial({ color: m.color || 0x22c55e, roughness: 0.55, metalness: 0.1 });
+
+    if (monsterId === 'pk1' || monsterId === 'pk2' || monsterId === 'pk3') {
+        // Pirate King (Normal / Silver / Gold) com chapéu pirata, tapa-olho, pena e cimitarra
+        const trimMat = monsterId === 'pk3' ? MAT.gold : monsterId === 'pk2' ? MAT.silver : MAT.steel;
+        const coatMat = monsterId === 'pk3' ? MAT.crimson : monsterId === 'pk2' ? MAT.purple : MAT.black;
+        const bladeMat = monsterId === 'pk3' ? MAT.gold : monsterId === 'pk2' ? MAT.silver : MAT.steel;
+
+        // Botas e pernas
+        g.add(makeBox(0.26, 0.56, 0.28, MAT.black, -0.22, 0.28, 0));
+        g.add(makeBox(0.26, 0.56, 0.28, MAT.black,  0.22, 0.28, 0));
+        // Casaco e capa majestosa
+        g.add(makeBox(0.84, 0.88, 0.48, coatMat, 0, 0.98, 0));
+        g.add(makeBox(0.92, 0.14, 0.52, trimMat, 0, 0.64, 0));
+        g.add(makeBox(0.96, 1.10, 0.12, MAT.crimson, 0, 0.92, -0.30));
+        // Braços + Manoplas (Gauntlets)
+        g.add(makeBox(0.24, 0.64, 0.24, coatMat, -0.56, 1.00, 0.06));
+        g.add(makeBox(0.26, 0.26, 0.26, trimMat, -0.56, 0.62, 0.12));
+        g.add(makeBox(0.24, 0.64, 0.24, coatMat,  0.56, 1.00, 0.10));
+        g.add(makeBox(0.26, 0.26, 0.26, trimMat,  0.56, 0.62, 0.18));
+        // Cimitarra curva
+        g.add(makeBox(0.08, 0.22, 0.08, MAT.wood,  0.58, 0.68, 0.34));
+        g.add(makeBox(0.24, 0.08, 0.10, trimMat,   0.58, 0.80, 0.34));
+        g.add(makeBox(0.10, 0.92, 0.16, bladeMat,  0.58, 1.30, 0.40));
+        g.add(makeBox(0.10, 0.26, 0.26, bladeMat,  0.58, 1.72, 0.48));
+        // Cabeça Caveira com tapa-olho e olho vermelho brilhante
+        g.add(makeBox(0.58, 0.58, 0.54, MAT.bone, 0, 1.72, 0));
+        g.add(makeBox(0.16, 0.14, 0.06, MAT.black, -0.14, 1.76, 0.27, false)); // Tapa-olho
+        g.add(makeBox(0.62, 0.05, 0.58, MAT.black,  0,    1.80, 0, false));    // Fita do tapa-olho
+        g.add(makeBox(0.14, 0.14, 0.06, MAT.black,  0.14, 1.76, 0.26, false));
+        g.add(makeBox(0.08, 0.08, 0.08, MAT.eyeRed, 0.14, 1.76, 0.28, false)); // Olho brilhante
+        g.add(makeBox(0.32, 0.10, 0.06, MAT.black,  0,    1.54, 0.26, false)); // Mandíbula
+        // Chapéu Tricórnio Pirata com emblema de caveira e pena
+        g.add(makeBox(1.16, 0.16, 0.72, MAT.black, 0, 2.06, 0));
+        g.add(makeBox(0.76, 0.34, 0.58, MAT.black, 0, 2.28, 0));
+        g.add(makeBox(0.22, 0.18, 0.06, MAT.bone,  0, 2.26, 0.30, false));
+        g.add(makeBox(0.14, 0.42, 0.12, MAT.crimson, -0.42, 2.38, -0.10));
+    } else if (monsterId === 'slime') {
+        // Slime verde gelatinoso com brilho e olhos expressivos
+        g.add(makeBox(1.24, 0.38, 1.18, baseMat, 0, 0.19, 0));
+        g.add(makeBox(1.04, 0.44, 0.98, baseMat, 0, 0.56, 0));
+        g.add(makeBox(0.74, 0.28, 0.72, baseMat, 0, 0.88, 0));
+        g.add(makeBox(0.22, 0.24, 0.08, MAT.white, -0.24, 0.58, 0.48, false));
+        g.add(makeBox(0.22, 0.24, 0.08, MAT.white,  0.24, 0.58, 0.48, false));
+        g.add(makeBox(0.11, 0.12, 0.10, MAT.black, -0.22, 0.56, 0.51, false));
+        g.add(makeBox(0.11, 0.12, 0.10, MAT.black,  0.22, 0.56, 0.51, false));
+        g.add(makeBox(0.30, 0.08, 0.06, MAT.black,  0,    0.34, 0.50, false));
+    } else if (monsterId === 'arachnid') {
+        // Aranha gigante com 4 olhos vermelhos e 8 patas articuladas
+        g.add(makeBox(0.78, 0.52, 0.86, baseMat, 0, 0.52, -0.26));
+        g.add(makeBox(0.56, 0.40, 0.50, baseMat, 0, 0.44, 0.34));
+        [-0.16, -0.05, 0.05, 0.16].forEach((ex) => {
+            g.add(makeBox(0.07, 0.07, 0.06, MAT.eyeRed, ex, 0.50, 0.59, false));
+        });
+        g.add(makeBox(0.08, 0.16, 0.08, MAT.bone, -0.12, 0.30, 0.60));
+        g.add(makeBox(0.08, 0.16, 0.08, MAT.bone,  0.12, 0.30, 0.60));
+        for (let i = 0; i < 4; i++) {
+            const lz = -0.36 + i * 0.26;
+            [-1, 1].forEach((side) => {
+                g.add(makeBox(0.56, 0.10, 0.10, MAT.black, side * 0.56, 0.54, lz));
+                g.add(makeBox(0.10, 0.54, 0.10, MAT.black, side * 0.82, 0.27, lz));
+            });
+        }
+    } else if (monsterId === 'lizard') {
+        // Trippin' Lizard: Lagarto com carapaça, língua de fora e olhos arregalados
+        g.add(makeBox(0.74, 0.46, 0.96, baseMat, 0, 0.36, 0));
+        g.add(makeBox(0.64, 0.22, 0.72, MAT.wood, 0, 0.64, -0.06));
+        g.add(makeBox(0.50, 0.36, 0.52, baseMat, 0, 0.56, 0.64));
+        g.add(makeBox(0.18, 0.18, 0.12, MAT.white, -0.20, 0.74, 0.72, false));
+        g.add(makeBox(0.18, 0.18, 0.12, MAT.white,  0.20, 0.74, 0.72, false));
+        g.add(makeBox(0.08, 0.08, 0.14, MAT.black, -0.22, 0.76, 0.76, false));
+        g.add(makeBox(0.08, 0.08, 0.14, MAT.black,  0.18, 0.72, 0.76, false));
+        g.add(makeBox(0.12, 0.05, 0.28, MAT.pink,   0,    0.44, 1.00, false));
+        g.add(makeBox(0.24, 0.18, 0.74, baseMat,    0,    0.26, -0.78));
+    } else if (monsterId === 'albatross') {
+        // Albatroz com asas abertas e bico amarelo
+        g.add(makeBox(0.54, 0.54, 0.74, MAT.white, 0, 0.92, 0));
+        g.add(makeBox(1.96, 0.14, 0.44, MAT.white, 0, 1.06, -0.06));
+        g.add(makeBox(0.42, 0.15, 0.44, MAT.rock, -0.88, 1.06, -0.06));
+        g.add(makeBox(0.42, 0.15, 0.44, MAT.rock,  0.88, 1.06, -0.06));
+        g.add(makeBox(0.38, 0.36, 0.38, MAT.white, 0, 1.32, 0.34));
+        g.add(makeBox(0.16, 0.14, 0.38, MAT.gold,  0, 1.26, 0.68));
+        g.add(makeBox(0.07, 0.07, 0.06, MAT.black, -0.14, 1.36, 0.52, false));
+        g.add(makeBox(0.07, 0.07, 0.06, MAT.black,  0.14, 1.36, 0.52, false));
+    } else if (monsterId === 'audrey2') {
+        // Audrey II: Planta carnívora em vaso com boca gigante cheia de dentes
+        g.add(makeBox(0.70, 0.46, 0.70, MAT.leather, 0, 0.23, 0));
+        g.add(makeBox(0.80, 0.12, 0.80, MAT.orange,  0, 0.48, 0));
+        g.add(makeBox(0.22, 0.68, 0.22, MAT.leaf1,   0, 0.82, 0));
+        g.add(makeBox(0.54, 0.10, 0.26, MAT.leaf2, -0.34, 0.74, 0.06));
+        g.add(makeBox(0.54, 0.10, 0.26, MAT.leaf2,  0.34, 0.86, -0.06));
+        g.add(makeBox(0.84, 0.34, 0.82, baseMat,     0, 1.48, 0.10));
+        g.add(makeBox(0.80, 0.26, 0.78, baseMat,     0, 1.08, 0.12));
+        g.add(makeBox(0.68, 0.24, 0.66, MAT.crimson, 0, 1.28, 0.20, false));
+        [-0.24, -0.08, 0.08, 0.24].forEach((tx) => {
+            g.add(makeBox(0.08, 0.12, 0.08, MAT.white, tx, 1.34, 0.52, false));
+            g.add(makeBox(0.08, 0.10, 0.08, MAT.white, tx, 1.20, 0.52, false));
+        });
+    } else if (monsterId === 'zombie') {
+        // Dhali Zombie: Zombie pintor com boina, bigode Dalí e paleta de tintas!
+        g.add(makeBox(0.22, 0.56, 0.22, MAT.rockDk, -0.16, 0.28, 0));
+        g.add(makeBox(0.22, 0.56, 0.22, MAT.rockDk,  0.16, 0.28, 0));
+        g.add(makeBox(0.66, 0.72, 0.38, MAT.wall, 0, 0.90, 0));
+        g.add(makeBox(0.20, 0.56, 0.20, baseMat, -0.44, 0.92, 0.22));
+        g.add(makeBox(0.20, 0.56, 0.20, baseMat,  0.44, 0.92, 0.28));
+        // Paleta de pintor na mão direita
+        g.add(makeBox(0.42, 0.32, 0.06, MAT.plank, 0.54, 0.84, 0.44));
+        g.add(makeBox(0.08, 0.08, 0.08, MAT.crimson, 0.46, 0.92, 0.47, false));
+        g.add(makeBox(0.08, 0.08, 0.08, MAT.gold,    0.60, 0.90, 0.47, false));
+        g.add(makeBox(0.08, 0.08, 0.08, MAT.roofB,   0.54, 0.78, 0.47, false));
+        // Cabeça + Boina + Bigode Dalí
+        g.add(makeBox(0.50, 0.50, 0.48, baseMat, 0, 1.50, 0));
+        g.add(makeBox(0.11, 0.11, 0.06, MAT.eyeGlow, -0.12, 1.54, 0.24, false));
+        g.add(makeBox(0.11, 0.11, 0.06, MAT.eyeGlow,  0.12, 1.54, 0.24, false));
+        g.add(makeBox(0.54, 0.06, 0.06, MAT.black, 0, 1.40, 0.26, false));
+        g.add(makeBox(0.06, 0.14, 0.06, MAT.black, -0.26, 1.46, 0.26, false));
+        g.add(makeBox(0.06, 0.14, 0.06, MAT.black,  0.26, 1.46, 0.26, false));
+        g.add(makeBox(0.62, 0.14, 0.56, MAT.black, 0.04, 1.80, -0.02));
+    } else if (monsterId === 'skeleton') {
+        // Esqueleto com costelas, crânio e escudo de osso
+        g.add(makeBox(0.14, 0.58, 0.14, MAT.bone, -0.16, 0.29, 0));
+        g.add(makeBox(0.14, 0.58, 0.14, MAT.bone,  0.16, 0.29, 0));
+        g.add(makeBox(0.16, 0.68, 0.16, MAT.bone, 0, 0.90, 0));
+        [0.74, 0.92, 1.10].forEach((ry) => g.add(makeBox(0.58, 0.09, 0.30, MAT.bone, 0, ry, 0)));
+        g.add(makeBox(0.12, 0.54, 0.12, MAT.bone, -0.40, 0.92, 0.12));
+        g.add(makeBox(0.12, 0.54, 0.12, MAT.bone,  0.40, 0.92, 0.12));
+        g.add(makeBox(0.46, 0.54, 0.10, MAT.bone, -0.48, 0.86, 0.28)); // Escudo de osso
+        g.add(makeBox(0.50, 0.48, 0.46, MAT.bone, 0, 1.50, 0));
+        g.add(makeBox(0.12, 0.12, 0.06, MAT.black, -0.12, 1.54, 0.23, false));
+        g.add(makeBox(0.12, 0.12, 0.06, MAT.black,  0.12, 1.54, 0.23, false));
+        g.add(makeBox(0.28, 0.08, 0.06, MAT.black,  0,    1.36, 0.23, false));
+    } else if (monsterId === 'sunfizz') {
+        // Sun Fizz: Sol flamejante de óculos escuros!
+        g.add(makeBox(0.96, 0.96, 0.96, MAT.orange, 0, 1.10, 0));
+        g.add(makeBox(0.78, 0.78, 1.04, MAT.gold,   0, 1.10, 0));
+        for (let a = 0; a < 8; a++) {
+            const ang = (a / 8) * Math.PI * 2;
+            g.add(makeBox(0.22, 0.22, 0.22, MAT.eyeGlow, Math.cos(ang) * 0.78, 1.10 + Math.sin(ang) * 0.78, 0, false));
+        }
+        // Óculos escuros estilosos
+        g.add(makeBox(0.32, 0.20, 0.08, MAT.black, -0.22, 1.18, 0.54, false));
+        g.add(makeBox(0.32, 0.20, 0.08, MAT.black,  0.22, 1.18, 0.54, false));
+        g.add(makeBox(0.20, 0.06, 0.08, MAT.black,  0,    1.22, 0.54, false));
+        g.add(makeBox(0.36, 0.10, 0.06, MAT.white,  0,    0.86, 0.54, false));
+    } else if (monsterId === 'chocobozo') {
+        // Chocobozo: Ave amarela com nariz de palhaço vermelho!
+        g.add(makeBox(0.12, 0.50, 0.12, MAT.orange, -0.18, 0.25, 0));
+        g.add(makeBox(0.12, 0.50, 0.12, MAT.orange,  0.18, 0.25, 0));
+        g.add(makeBox(0.74, 0.64, 0.86, baseMat, 0, 0.78, 0));
+        g.add(makeBox(0.24, 0.52, 0.24, baseMat, 0, 1.24, 0.28));
+        g.add(makeBox(0.46, 0.44, 0.46, baseMat, 0, 1.56, 0.34));
+        g.add(makeBox(0.22, 0.16, 0.30, MAT.orange, 0, 1.48, 0.66));
+        g.add(makeBox(0.18, 0.18, 0.18, MAT.crimson, 0, 1.58, 0.80, false)); // Nariz de palhaço!
+        g.add(makeBox(0.08, 0.09, 0.06, MAT.black, -0.14, 1.64, 0.56, false));
+        g.add(makeBox(0.08, 0.09, 0.06, MAT.black,  0.14, 1.64, 0.56, false));
+        g.add(makeBox(0.46, 0.12, 0.46, MAT.white,  0, 1.10, 0.26, false));
+    } else if (monsterId === 'spam') {
+        // Spam: Lata metálica azul/prata com gosma verde monstruosa a transbordar!
+        g.add(makeBox(0.92, 0.82, 0.64, MAT.roofB, 0, 0.41, 0));
+        g.add(makeBox(0.96, 0.12, 0.68, MAT.silver, 0, 0.84, 0));
+        g.add(makeBox(0.96, 0.10, 0.68, MAT.silver, 0, 0.05, 0));
+        g.add(makeBox(0.68, 0.26, 0.06, MAT.gold, 0, 0.44, 0.33, false));
+        g.add(makeBox(0.78, 0.56, 0.54, baseMat, 0, 1.14, 0));
+        g.add(makeBox(0.16, 0.16, 0.08, MAT.white, -0.18, 1.22, 0.28, false));
+        g.add(makeBox(0.16, 0.16, 0.08, MAT.white,  0.18, 1.22, 0.28, false));
+        g.add(makeBox(0.08, 0.08, 0.10, MAT.black, -0.18, 1.22, 0.30, false));
+        g.add(makeBox(0.08, 0.08, 0.10, MAT.black,  0.18, 1.22, 0.30, false));
+    } else if (monsterId === 'dragon') {
+        // Dragão vermelho com asas enormes, chifres e peito dourado
+        g.add(makeBox(0.30, 0.52, 0.36, baseMat, -0.34, 0.26, 0));
+        g.add(makeBox(0.30, 0.52, 0.36, baseMat,  0.34, 0.26, 0));
+        g.add(makeBox(0.96, 0.94, 0.90, baseMat, 0, 0.90, 0));
+        g.add(makeBox(0.56, 0.72, 0.12, MAT.gold, 0, 0.88, 0.44, false));
+        // Asas
+        g.add(makeBox(1.10, 0.76, 0.12, MAT.crimson, -1.00, 1.28, -0.22));
+        g.add(makeBox(1.10, 0.76, 0.12, MAT.crimson,  1.00, 1.28, -0.22));
+        // Pescoço, cabeça, focinho e chifres
+        g.add(makeBox(0.46, 0.48, 0.46, baseMat, 0, 1.50, 0.26));
+        g.add(makeBox(0.62, 0.48, 0.78, baseMat, 0, 1.82, 0.48));
+        g.add(makeBox(0.14, 0.36, 0.14, MAT.bone, -0.24, 2.20, 0.22));
+        g.add(makeBox(0.14, 0.36, 0.14, MAT.bone,  0.24, 2.20, 0.22));
+        g.add(makeBox(0.12, 0.10, 0.08, MAT.eyeGlow, -0.22, 1.88, 0.86, false));
+        g.add(makeBox(0.12, 0.10, 0.08, MAT.eyeGlow,  0.22, 1.88, 0.86, false));
+        g.add(makeBox(0.30, 0.26, 1.00, baseMat, 0, 0.42, -0.84));
+    } else {
+        g.add(makeBox(0.9, 0.9, 0.9, baseMat, 0, 0.45, 0));
+    }
+
+    return g;
+}
+
+// Constrói o Mapa 3D Voxel completo com iluminação dinâmica por zona
+function buildMap3D(mapId) {
+    if (!MAPS[mapId]) mapId = 'overworld';
+    const map = MAPS[mapId];
+
+    // Limpar objetos anteriores
+    while (worldGroup.children.length) worldGroup.remove(worldGroup.children[0]);
+    animatedWater = [];
+    animatedFloats = [];
+    animatedRabites = [];
+
+    // Iluminação e atmosfera por tema
+    if (map.theme === 'cave') {
+        scene.background = new THREE.Color(0x0b1020);
+        scene.fog = new THREE.FogExp2(0x0b1020, 0.045);
+        ambLight.intensity = 0.42;
+        dirLight.intensity = 0.38;
+        kyleTorch.intensity = 1.8;
+    } else if (map.theme === 'desert') {
+        scene.background = new THREE.Color(0xfde68a);
+        scene.fog = new THREE.FogExp2(0xfde68a, 0.018);
+        ambLight.intensity = 0.88;
+        dirLight.intensity = 1.05;
+        kyleTorch.intensity = 0;
+    } else {
+        scene.background = new THREE.Color(0x7dd3fc);
+        scene.fog = new THREE.FogExp2(0x7dd3fc, 0.015);
+        ambLight.intensity = 0.78;
+        dirLight.intensity = 0.95;
+        kyleTorch.intensity = 0;
+    }
+
+    // Construir cada célula do mapa
+    for (let z = 0; z < map.height; z++) {
+        for (let x = 0; x < map.width; x++) {
+            const tile = map.grid[z][x];
+            const key = `${x},${z}`;
+
+            // 1. Chão base da célula
+            if (tile === '~' || tile === 'W' || tile === '=') {
+                const water = makeBox(1, 0.36, 1, MAT.water, x, -0.22, z, false);
+                worldGroup.add(water);
+                animatedWater.push({ mesh: water, phase: x * 0.6 + z * 0.4 });
+                if (tile === '=') {
+                    worldGroup.add(makeBox(1.0, 0.14, 0.96, MAT.plank, x, 0.02, z));
+                    worldGroup.add(makeBox(1.0, 0.18, 0.10, MAT.wood,  x, 0.14, z - 0.44));
+                    worldGroup.add(makeBox(1.0, 0.18, 0.10, MAT.wood,  x, 0.14, z + 0.44));
+                }
+            } else {
+                let gMat = ((x + z) % 2 === 0) ? MAT.grass1 : MAT.grass2;
+                if (tile === ',' || tile === 'D') gMat = MAT.dirt;
+                else if (tile === ':' || tile === 'c' || map.theme === 'desert') gMat = ((x + z) % 2 === 0) ? MAT.sand1 : MAT.sand2;
+                else if (tile === '_' || tile === '#' || map.theme === 'cave') gMat = MAT.floor;
+                worldGroup.add(makeBox(1, 0.4, 1, gMat, x, -0.2, z, false));
+            }
+
+            // 2. Objetos e Estruturas 3D por cima do chão
+            if (tile === 'T') {
+                // Árvore Voxel em camadas
+                worldGroup.add(makeBox(0.28, 0.68, 0.28, MAT.wood,  x, 0.34, z));
+                worldGroup.add(makeBox(0.86, 0.46, 0.86, MAT.leaf1, x, 0.84, z));
+                worldGroup.add(makeBox(0.62, 0.38, 0.62, MAT.leaf2, x, 1.22, z));
+                worldGroup.add(makeBox(0.32, 0.22, 0.32, MAT.leaf1, x, 1.48, z));
+            } else if (tile === '^') {
+                // Montanha com pico nevado
+                worldGroup.add(makeBox(1.0, 0.85, 1.0, MAT.rock, x, 0.42, z));
+                worldGroup.add(makeBox(0.70, 0.68, 0.70, MAT.rockDk, x, 1.14, z));
+                worldGroup.add(makeBox(0.38, 0.34, 0.38, MAT.snow, x, 1.62, z));
+            } else if (tile === 'c') {
+                // Cacto do Deserto com flor
+                worldGroup.add(makeBox(0.26, 0.96, 0.26, MAT.cactus, x, 0.48, z));
+                worldGroup.add(makeBox(0.22, 0.16, 0.18, MAT.cactus, x - 0.22, 0.56, z));
+                worldGroup.add(makeBox(0.16, 0.32, 0.18, MAT.cactus, x - 0.28, 0.72, z));
+                worldGroup.add(makeBox(0.22, 0.16, 0.18, MAT.cactus, x + 0.22, 0.44, z));
+                worldGroup.add(makeBox(0.16, 0.30, 0.18, MAT.cactus, x + 0.28, 0.60, z));
+                worldGroup.add(makeBox(0.10, 0.10, 0.10, MAT.pink,   x, 1.00, z, false));
+            } else if (tile === 'W') {
+                // Barco à vela nas docas de Jaronia
+                const boat = new THREE.Group();
+                boat.add(makeBox(0.86, 0.26, 0.52, MAT.wood,  0, 0.08, 0));
+                boat.add(makeBox(0.66, 0.14, 0.40, MAT.plank, 0, 0.24, 0));
+                boat.add(makeBox(0.08, 0.90, 0.08, MAT.wood,  0, 0.65, 0));
+                boat.add(makeBox(0.46, 0.52, 0.06, MAT.white, 0.22, 0.72, 0.04));
+                boat.position.set(x, 0.02, z);
+                worldGroup.add(boat);
+                animatedFloats.push({ mesh: boat, baseY: 0.02, phase: x });
+            } else if (tile === '#') {
+                // Parede de pedra de gruta/castelo
+                worldGroup.add(makeBox(1.0, 1.25, 1.0, MAT.wall,   x, 0.62, z));
+                worldGroup.add(makeBox(1.02, 0.14, 1.02, MAT.rockDk, x, 1.28, z));
+            } else if (tile === 'H') {
+                // Casa com telhado colorido, janelas iluminadas e chaminé
+                worldGroup.add(makeBox(0.96, 0.14, 0.96, MAT.rock, x, 0.07, z));
+                worldGroup.add(makeBox(0.92, 0.74, 0.92, MAT.house, x, 0.50, z));
+                // Janelas iluminadas na frente e atrás com moldura de madeira
+                [1, -1].forEach((side) => {
+                    worldGroup.add(makeBox(0.32, 0.32, 0.04, MAT.wood,   x, 0.52, z + side * 0.455, false));
+                    worldGroup.add(makeBox(0.24, 0.24, 0.05, MAT.window, x, 0.52, z + side * 0.46,  false));
+                    worldGroup.add(makeBox(0.24, 0.03, 0.06, MAT.wood,   x, 0.52, z + side * 0.468, false));
+                    worldGroup.add(makeBox(0.03, 0.24, 0.06, MAT.wood,   x, 0.52, z + side * 0.468, false));
+                });
+                worldGroup.add(makeBox(1.04, 0.36, 1.04, MAT.roofR, x, 1.02, z));
+                worldGroup.add(makeBox(0.72, 0.28, 0.72, MAT.roofR, x, 1.32, z));
+                worldGroup.add(makeBox(0.38, 0.14, 0.38, MAT.roofR, x, 1.50, z));
+                if ((x + z) % 2 === 0) {
+                    worldGroup.add(makeBox(0.18, 0.42, 0.18, MAT.rockDk, x + 0.24, 1.38, z - 0.20));
+                    worldGroup.add(makeBox(0.22, 0.06, 0.22, MAT.rock,   x + 0.24, 1.60, z - 0.20));
+                }
+            } else if (tile === 'S' || tile === 'I' || tile === 'G') {
+                // Loja (Moeda $), Estalagem (Cama), Guilda (Escudo & Espadas) com porta, toldo e ícone 3D
+                const rMat = tile === 'S' ? MAT.roofY : tile === 'I' ? MAT.roofB : MAT.roofG;
+                worldGroup.add(makeBox(0.94, 0.12, 0.94, MAT.rock, x, 0.06, z));
+                worldGroup.add(makeBox(0.90, 0.70, 0.90, MAT.house, x, 0.47, z));
+                // Porta de entrada com puxador dourado e toldo colorido
+                worldGroup.add(makeBox(0.34, 0.48, 0.05, MAT.wood, x, 0.30, z + 0.445, false));
+                worldGroup.add(makeBox(0.05, 0.05, 0.06, MAT.gold, x + 0.10, 0.30, z + 0.465, false));
+                worldGroup.add(makeBox(0.56, 0.10, 0.22, rMat, x, 0.62, z + 0.50));
+                // Telhado em camadas
+                worldGroup.add(makeBox(1.02, 0.34, 1.02, rMat, x, 0.97, z));
+                worldGroup.add(makeBox(0.68, 0.22, 0.68, rMat, x, 1.24, z));
+                // Ícone 3D temático flutuante
+                const icon = buildBuildingIcon3D(tile);
+                icon.position.set(x, 1.72, z);
+                worldGroup.add(icon);
+                animatedFloats.push({ mesh: icon, baseY: 1.72, phase: x + z });
+            } else if (tile === 'D' || tile === 'E') {
+                // Portal luminoso de entrada/saída
+                const pad = makeBox(0.78, 0.1, 0.78, MAT.portal, x, 0.05, z, false);
+                worldGroup.add(pad);
+                const pillar = makeBox(0.24, 0.24, 0.24, MAT.portal, x, 0.65, z, false);
+                worldGroup.add(pillar);
+                animatedFloats.push({ mesh: pillar, baseY: 0.65, phase: x * 1.3 });
+            } else if (tile === 'C') {
+                // Baú do Tesouro
+                const opened = !!state.openedChests[`${mapId}_${key}`];
+                worldGroup.add(makeBox(0.68, 0.36, 0.5, MAT.wood, x, 0.18, z));
+                if (!opened) {
+                    worldGroup.add(makeBox(0.70, 0.16, 0.52, MAT.gold, x, 0.42, z));
+                }
+            } else if (tile === 'N') {
+                // Aldeão NPC detalhado com rosto e adereços próprios
+                const npcData = map.npcs ? map.npcs[key] : null;
+                const npcG = buildNpcModel(npcData, x, z);
+                worldGroup.add(npcG);
+            } else if (tile === 'R') {
+                // Rabite ("Kupu!") detalhado e saltitante
+                const npcData = map.npcs ? map.npcs[key] : null;
+                const isLucky = !!(npcData && npcData.name && npcData.name.includes('Sortudo'));
+                const rabG = buildRabiteModel(isLucky, x, z);
+                worldGroup.add(rabG);
+                animatedRabites.push({ mesh: rabG, phase: x * 2 + z });
+            } else if (tile === 'B') {
+                const bossId = map.bosses && map.bosses[key];
+                const boss = bossId ? MONSTERS_DB[bossId] : null;
+                if (boss && !state.flags[boss.flag]) {
+                    const bMesh = buildMonster3D(bossId);
+                    bMesh.scale.set(0.65, 0.65, 0.65);
+                    bMesh.position.set(x, 0, z);
+                    worldGroup.add(bMesh);
+                    animatedFloats.push({ mesh: bMesh, baseY: 0.1, phase: 0 });
+                }
+            }
+        }
+    }
+
+    // Reposicionar Kyle instantaneamente
+    kyleVisual.x = kyleVisual.targetX = state.px;
+    kyleVisual.z = kyleVisual.targetZ = state.py;
+    kyleMesh.position.set(kyleVisual.x, 0, kyleVisual.z);
+}
+
+// Constrói o Palco 3D de Batalha
+function setupBattleScene3D(monsterId) {
+    while (battleGroup.children.length) battleGroup.remove(battleGroup.children[0]);
+
+    // Plataforma circular/quadrada de combate
+    const isCave = MAPS[state.mapId].theme === 'cave';
+    const arenaMat = isCave ? MAT.rockDk : MAT.grass2;
+    battleGroup.add(makeBox(7, 0.5, 7, arenaMat, 0, -0.25, 0, false));
+    battleGroup.add(makeBox(7.4, 0.25, 7.4, MAT.rock, 0, -0.42, 0, false));
+
+    // Tochas laterais decorativas
+    [-2.8, 2.8].forEach(tx => {
+        battleGroup.add(makeBox(0.25, 1.2, 0.25, MAT.wood, tx, 0.6, -2.5));
+        const flame = makeBox(0.32, 0.32, 0.32, MAT.gold, tx, 1.35, -2.5, false);
+        battleGroup.add(flame);
+    });
+
+    // Kyle em batalha (de costas/lado na frente)
+    battleKyleMesh = buildKyleModel();
+    battleKyleMesh.position.set(0, 0, 2.1);
+    battleKyleMesh.rotation.y = Math.PI;
+    battleGroup.add(battleKyleMesh);
+
+    // Monstro 3D no fundo da arena
+    battleEnemyMesh = buildMonster3D(monsterId);
+    battleEnemyMesh.position.set(0, 0, -1.6);
+    battleGroup.add(battleEnemyMesh);
+
+    worldGroup.visible = false;
+    kyleMesh.visible = false;
+    battleGroup.visible = true;
+}
+
+function exitBattleScene3D() {
+    battleGroup.visible = false;
+    worldGroup.visible = true;
+    kyleMesh.visible = true;
+    updateKyleWeaponVisual(kyleMesh);
+}
+
+// Partículas 3D de impacto / magia
+function spawnParticles(pos, colorHex, count = 14) {
+    const pMat = new THREE.MeshBasicMaterial({ color: colorHex });
+    for (let i = 0; i < count; i++) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), pMat);
+        mesh.position.copy(pos);
+        fxGroup.add(mesh);
+        dynamicParticles.push({
+            mesh,
+            vx: (Math.random() - 0.5) * 0.16,
+            vy: Math.random() * 0.16 + 0.05,
+            vz: (Math.random() - 0.5) * 0.16,
+            life: 1.0
+        });
+    }
+}
+
+function showFloatingText(text, colorClass = 'text-amber-300') {
+    const layer = document.getElementById('fxLayer');
+    const el = document.createElement('div');
+    el.className = `dmg-float absolute left-1/2 top-1/3 pixel-font text-lg sm:text-2xl font-bold ${colorClass}`;
+    el.textContent = text;
+    layer.appendChild(el);
+    setTimeout(() => el.remove(), 920);
+}
+
+// ============================================================================
+// 6. MOVIMENTO, INTERAÇÃO & DIALOGOS
+// ============================================================================
+
+function getTileAt(map, x, y) {
+    if (y < 0 || y >= map.height || x < 0 || x >= map.width) return '^';
+    return map.grid[y][x];
+}
+
+function isWalkable(tile) {
+    return ['.', ',', '_', '=', 'D', 'E', 'S', 'I', 'G', 'C', 'B', 'N', 'R', ':'].includes(tile);
+}
+
+function movePlayer(dx, dy) {
+    if (state.mode !== 'MAP') return;
+
+    if (dx < 0) { state.dir = 'left'; kyleVisual.rotY = -Math.PI / 2; }
+    else if (dx > 0) { state.dir = 'right'; kyleVisual.rotY = Math.PI / 2; }
+    else if (dy < 0) { state.dir = 'up'; kyleVisual.rotY = Math.PI; }
+    else if (dy > 0) { state.dir = 'down'; kyleVisual.rotY = 0; }
+
+    if (!MAPS[state.mapId]) {
+        state.mapId = 'overworld';
+        state.px = 8;
+        state.py = 19;
+        buildMap3D('overworld');
+        updateHUD();
+        return;
+    }
+    const map = MAPS[state.mapId];
+    const nx = state.px + dx;
+    const ny = state.py + dy;
+    const key = `${nx},${ny}`;
+
+    if (map.blockers && map.blockers[key] && !state.flags[map.blockers[key].req]) {
+        Sound.bump();
+        openDialog('Passagem Bloqueada', map.blockers[key].msg);
+        return;
+    }
+
+    if (map.bosses && map.bosses[key]) {
+        const bossId = map.bosses[key];
+        const boss = MONSTERS_DB[bossId];
+        if (boss && !state.flags[boss.flag]) {
+            openDialog(boss.name, boss.preText, () => startBattle(bossId));
+            return;
+        }
+    }
+
+    if (map.npcs && map.npcs[key]) {
+        const npc = map.npcs[key];
+        openDialog(npc.name, npc.talk(state));
+        updateHUD();
+        return;
+    }
+
+    if (map.chests && map.chests[key]) {
+        const ck = `${state.mapId}_${key}`;
+        const chest = map.chests[key];
+        if (state.openedChests[ck]) {
+            openDialog('Baú', 'Este baú já está vazio.');
+            return;
+        }
+        if (chest.item && !giveItemToPlayer(chest.item)) {
+            openDialog('Inventário Cheio', 'Não tens espaço no inventário (máx. 10) para apanhar este item! Usa ou equipa algo primeiro.');
+            return;
+        }
+        state.openedChests[ck] = true;
+        if (chest.gold) state.player.gold += chest.gold;
+        Sound.levelUp();
+        buildMap3D(state.mapId);
+        openDialog('Baú do Tesouro', chest.msg);
+        updateHUD();
+        return;
+    }
+
+    if (map.shops && map.shops[key]) { openShopModal(map.shops[key]); return; }
+    if (map.inns && map.inns[key])   { openInnModal(map.inns[key]); return; }
+    if (map.guilds && map.guilds[key]){ openGuildModal(); return; }
+
+    const tile = getTileAt(map, nx, ny);
+    if (!isWalkable(tile)) {
+        Sound.bump();
+        return;
+    }
+
+    if (map.portals && map.portals[key]) {
+        const p = map.portals[key];
+        if (p.to === 'ENDING') {
+            if (!state.flags.pk3Defeated) {
+                openDialog(MONSTERS_DB.pk3.name, MONSTERS_DB.pk3.preText, () => startBattle('pk3'));
+                return;
+            }
+            Sound.victory();
+            openDialog('VITÓRIA — FIM DA AVENTURA', ENDING_TEXT, returnToTitleScreen);
+            return;
+        }
+        if (!MAPS[p.to]) {
+            showToast(`Destino indisponível: ${p.to}`);
+            return;
+        }
+        state.mapId = p.to;
+        state.px = p.x;
+        state.py = p.y;
+        state.stepsSinceBattle = 0;
+        Sound.select();
+        buildMap3D(state.mapId);
+        updateHUD();
+        return;
+    }
+
+    state.px = nx;
+    state.py = ny;
+    kyleVisual.targetX = nx;
+    kyleVisual.targetZ = ny;
+    kyleVisual.hop = 1.0;
+    state.stepsSinceBattle++;
+    Sound.step();
+
+    if (map.encounters && state.stepsSinceBattle >= 6) {
+        const chance = (tile === ',' || tile === '=') ? 0.06 : 0.14;
+        if (Math.random() < chance) {
+            state.stepsSinceBattle = 0;
+            const zone = map.zoneOverride || (map.getZone ? map.getZone(nx, ny) : 1);
+            const pool = Object.values(MONSTERS_DB).filter(m => !m.isBoss && m.zone <= zone && m.zone >= Math.max(1, zone - 1));
+            const pick = pool[Math.floor(Math.random() * pool.length)] || MONSTERS_DB.slime;
+            startBattle(pick.id);
+        }
+    }
+}
+
+function openDialog(title, text, onClose = null) {
+    state.mode = 'DIALOG';
+    state.dialog = { title, text, onClose };
+    document.getElementById('dialogTitle').textContent = title;
+    document.getElementById('dialogText').textContent = text;
+    document.getElementById('dialogPage').textContent = '1/1';
+    document.getElementById('dialogOverlay').classList.remove('hidden');
+    Sound.select();
+}
+
+function closeDialog() {
+    if (state.mode !== 'DIALOG') return;
+    const cb = state.dialog.onClose;
+    state.dialog = null;
+    state.mode = 'MAP';
+    document.getElementById('dialogOverlay').classList.add('hidden');
+    Sound.select();
+    if (cb) cb();
+}
+
+// ============================================================================
+// 7. SISTEMA DE COMBATE 3D POR TURNOS
+// ============================================================================
+
+function startBattle(monsterId) {
+    const tpl = MONSTERS_DB[monsterId];
+    state.mode = 'BATTLE';
+    state.battle = {
+        monsterId,
+        monster: { ...tpl, maxHp: tpl.hp },
+        protectTurns: 0,
+        status: 'active', // active, victory, defeat
+        log: [`A wild ${tpl.name} appears!`]
+    };
+
+    setupBattleScene3D(monsterId);
+    document.getElementById('touchControls').classList.add('hidden');
+    document.getElementById('battleOverlay').classList.remove('hidden');
+    document.getElementById('battleMainActions').classList.remove('hidden');
+    document.getElementById('battleSubActions').classList.add('hidden');
+    document.getElementById('battleEndActions').classList.add('hidden');
+    renderBattleUI();
+    Sound.hit();
+}
+
+function battleLog(msg) {
+    state.battle.log.push(msg);
+    if (state.battle.log.length > 6) state.battle.log.shift();
+    renderBattleUI();
+}
+
+function renderBattleUI() {
+    const b = state.battle;
+    if (!b) return;
+    const m = b.monster;
+    document.getElementById('battleEnemyName').textContent = m.name;
+    document.getElementById('battleEnemyHpTxt').textContent = `${m.hp}/${m.maxHp}`;
+    document.getElementById('battleEnemyHpBar').style.width = `${Math.max(0, (m.hp / m.maxHp) * 100)}%`;
+
+    const logEl = document.getElementById('battleLog');
+    logEl.innerHTML = b.log.map(l => `<div>▸ ${l}</div>`).join('');
+    logEl.scrollTop = logEl.scrollHeight;
+    updateHUD();
+}
+
+function battlePlayerAttack() {
+    const b = state.battle;
+    if (!b || b.status !== 'active') return;
+    const p = state.player;
+    const m = b.monster;
+    const w = p.weapon;
+    const wName = w ? w.name : 'fists';
+
+    // Animação de investida do Kyle
+    if (battleKyleMesh) {
+        battleKyleMesh.position.z = 1.2;
+        setTimeout(() => { if (battleKyleMesh) battleKyleMesh.position.z = 2.1; }, 160);
+    }
+
+    const hitChance = Math.min(95, Math.max(55, 75 + (p.agl - m.agl) * 2));
+    if (Math.random() * 100 > hitChance) {
+        battleLog(`Attack with ${wName}... miss!`);
+        showFloatingText('MISS', 'text-slate-300');
+        Sound.bump();
+        setTimeout(battleEnemyTurn, 380);
+        return;
+    }
+
+    if (Math.random() * 100 < m.defChance) {
+        battleLog(`Deflected by ${m.armor}!`);
+        showFloatingText('BLOCKED', 'text-sky-300');
+        Sound.bump();
+        setTimeout(battleEnemyTurn, 380);
+        return;
+    }
+
+    let dmg = w ? rollDice(w.dice[0], w.dice[1]) + Math.floor(p.str / 2) : rollDice(1, 3) + Math.floor(p.str / 2);
+    const crit = Math.random() < 0.14;
+    if (crit) dmg = Math.floor(dmg * 1.5);
+
+    if (w && w.hits < 250) {
+        w.hits--;
+        if (w.hits <= 0) {
+            battleLog(`Your ${w.name} breaks!`);
+            p.weapon = null;
+        }
+    }
+
+    m.hp = Math.max(0, m.hp - dmg);
+    Sound.hit();
+    if (battleEnemyMesh) spawnParticles(new THREE.Vector3(0, 1.0, -1.6), w && w.id === 'bfg9000' ? 0x22d3ee : 0xfbbf24, 16);
+    showFloatingText(crit ? `CRIT -${dmg}!` : `-${dmg}`, crit ? 'text-rose-400' : 'text-amber-300');
+    battleLog(`${wName}: ${dmg} damage!`);
+
+    if (m.hp <= 0) handleBattleVictory();
+    else setTimeout(battleEnemyTurn, 420);
+}
+
+function battleCastSpell(spell) {
+    const b = state.battle;
+    const p = state.player;
+    const m = b.monster;
+    if (p.sp < spell.sp) {
+        showToast('SP insuficiente!');
+        Sound.bump();
+        return;
+    }
+    p.sp -= spell.sp;
+    Sound.spell();
+    document.getElementById('battleSubActions').classList.add('hidden');
+    document.getElementById('battleMainActions').classList.remove('hidden');
+
+    if (spell.type === 'heal') {
+        const amt = rollDice(spell.dice[0], spell.dice[1]) + Math.floor(p.int / 2);
+        p.hp = Math.min(p.maxHp, p.hp + amt);
+        spawnParticles(new THREE.Vector3(0, 0.8, 2.1), 0x34d399, 14);
+        showFloatingText(`+${amt} HP`, 'text-emerald-400');
+        battleLog(`Cast ${spell.name}: +${amt} HP!`);
+        setTimeout(battleEnemyTurn, 420);
+    } else if (spell.type === 'buff') {
+        b.protectTurns = 4;
+        spawnParticles(new THREE.Vector3(0, 0.8, 2.1), 0x38bdf8, 16);
+        showFloatingText('SHIELD!', 'text-sky-300');
+        battleLog(`Cast ${spell.name}! Protection active!`);
+        setTimeout(battleEnemyTurn, 420);
+    } else {
+        const dmg = rollDice(spell.dice[0], spell.dice[1]) + p.int;
+        m.hp = Math.max(0, m.hp - dmg);
+        spawnParticles(new THREE.Vector3(0, 1.1, -1.6), spell.id === 'fireball' ? 0xf97316 : 0x38bdf8, 22);
+        showFloatingText(`-${dmg}`, 'text-cyan-300');
+        battleLog(`Cast ${spell.name}: ${dmg} damage!`);
+        if (m.hp <= 0) handleBattleVictory();
+        else setTimeout(battleEnemyTurn, 420);
+    }
+}
+
+function battleUseItem(idx) {
+    const p = state.player;
+    const it = p.inventory[idx];
+    if (!it || it.type !== 'heal') {
+        showToast('Usa armas/armaduras no Inventário!');
+        Sound.bump();
+        return;
+    }
+    p.hp = Math.min(p.maxHp, p.hp + it.heal);
+    if (it.heal >= 900) p.sp = p.maxSp;
+    p.inventory.splice(idx, 1);
+    Sound.spell();
+    spawnParticles(new THREE.Vector3(0, 0.8, 2.1), 0x34d399, 14);
+    showFloatingText('CURADO!', 'text-emerald-300');
+    battleLog(`Used ${it.name}!`);
+    document.getElementById('battleSubActions').classList.add('hidden');
+    document.getElementById('battleMainActions').classList.remove('hidden');
+    setTimeout(battleEnemyTurn, 420);
+}
+
+function battleRun() {
+    const b = state.battle;
+    if (b.monster.isBoss) {
+        battleLog("Can't escape from Boss!");
+        Sound.bump();
+        setTimeout(battleEnemyTurn, 380);
+        return;
+    }
+    if (Math.random() * 100 < 55 + (state.player.agl - b.monster.agl) * 3) {
+        Sound.select();
+        closeBattleToMap();
+        showToast('You manage to escape!!');
+    } else {
+        battleLog('Escape failed!');
+        Sound.bump();
+        setTimeout(battleEnemyTurn, 380);
+    }
+}
+
+function battleEnemyTurn() {
+    const b = state.battle;
+    if (!b || b.status !== 'active') return;
+    const p = state.player;
+    const m = b.monster;
+
+    if (battleEnemyMesh) {
+        battleEnemyMesh.position.z = -0.6;
+        setTimeout(() => { if (battleEnemyMesh) battleEnemyMesh.position.z = -1.6; }, 170);
+    }
+
+    if (b.protectTurns > 0) {
+        b.protectTurns--;
+        if (Math.random() < 0.65) {
+            battleLog('Protection spell blocks the blow!');
+            return;
+        }
+    }
+
+    if (Math.random() * 100 > Math.min(90, Math.max(40, 70 + (m.agl - p.agl) * 2))) {
+        battleLog(`${m.name} attacks... miss!`);
+        return;
+    }
+
+    if (p.armor && Math.random() * 100 < p.armor.eff) {
+        battleLog(`Your ${p.armor.name} blocks!`);
+        p.armor.hits--;
+        if (p.armor.hits <= 0) {
+            battleLog(`Your ${p.armor.name} becomes useless.`);
+            p.armor = null;
+        }
+        return;
+    }
+
+    const dmg = Math.max(1, Math.floor(m.str * (0.7 + Math.random() * 0.6)));
+    p.hp = Math.max(0, p.hp - dmg);
+    Sound.hit();
+    spawnParticles(new THREE.Vector3(0, 0.7, 2.1), 0xef4444, 12);
+    battleLog(`${m.name} (${m.weapon}): ${dmg} dmg!`);
+
+    if (p.hp <= 0) {
+        Sound.defeat();
+        b.status = 'defeat';
+        document.getElementById('battleMainActions').classList.add('hidden');
+        document.getElementById('battleSubActions').classList.add('hidden');
+        document.getElementById('battleEndActions').classList.remove('hidden');
+        document.getElementById('btnBattleFinish').textContent = 'ACORDAR EM JARONIA ▶';
+    }
+}
+
+function handleBattleVictory() {
+    const b = state.battle;
+    const m = b.monster;
+    state.player.gold += m.gold;
+    state.player.exp += m.exp;
+    const up = checkLevelUp();
+
+    b.status = 'victory';
+    if (battleEnemyMesh) battleEnemyMesh.visible = false;
+    spawnParticles(new THREE.Vector3(0, 1.0, -1.6), 0xfbbf24, 30);
+    Sound.victory();
+    battleLog(`Victory! +${m.gold}g, +${m.exp} EXP`);
+    if (up) battleLog('You went up a level! (+3 Train Pts)');
+
+    document.getElementById('battleMainActions').classList.add('hidden');
+    document.getElementById('battleSubActions').classList.add('hidden');
+    document.getElementById('battleEndActions').classList.remove('hidden');
+    document.getElementById('btnBattleFinish').textContent = 'CONTINUAR ▶';
+}
+
+function closeBattleToMap() {
+    document.getElementById('battleOverlay').classList.add('hidden');
+    document.getElementById('touchControls').classList.remove('hidden');
+    exitBattleScene3D();
+    state.battle = null;
+    state.mode = 'MAP';
+    updateHUD();
+}
+
+function finishBattle() {
+    const b = state.battle;
+    if (!b) return;
+
+    if (b.status === 'victory') {
+        const m = b.monster;
+        closeBattleToMap();
+        if (m.isBoss) {
+            state.flags[m.flag] = true;
+            if (m.rewardItem) giveItemToPlayer(m.rewardItem, true);
+            if (m.bonusGold) state.player.gold += m.bonusGold;
+            buildMap3D(state.mapId);
+            openDialog(m.name + ' Derrotado!', m.postText, () => {
+                if (m.id === 'pk3') {
+                    Sound.victory();
+                    openDialog('VITÓRIA — FIM DA AVENTURA', ENDING_TEXT, returnToTitleScreen);
+                }
+            });
+        }
+    } else if (b.status === 'defeat') {
+        closeBattleToMap();
+        state.player.hp = state.player.maxHp;
+        state.player.sp = state.player.maxSp;
+        state.player.gold = Math.floor(state.player.gold * 0.75);
+        state.mapId = 'jaronia';
+        state.px = 7; state.py = 9;
+        buildMap3D('jaronia');
+        openDialog('Derrotado...', "You fall to the ground, your entrails spread out before you. Luckily, you wake up a few days later in Jaronia, but you don't feel quite the same...");
+    }
+    updateHUD();
+}
+
+// ============================================================================
+// 8. MODAIS (STATUS/INVENTÁRIO, LOJA, GUILDA, ESTALAGEM, MINIMAPA)
+// ============================================================================
+
+function openModal(title, htmlContent) {
+    state.mode = 'MODAL';
+    document.getElementById('modalTitle').textContent = title;
+    document.getElementById('modalBody').innerHTML = htmlContent;
+    document.getElementById('modalOverlay').classList.remove('hidden');
+    Sound.select();
+}
+
+function closeModal() {
+    if (state.mode !== 'MODAL') return;
+    state.mode = 'MAP';
+    document.getElementById('modalOverlay').classList.add('hidden');
+    Sound.select();
+    updateHUD();
+}
+
+function openStatusModal() {
+    const p = state.player;
+    const invHtml = p.inventory.length === 0
+        ? '<p class="text-slate-400 italic">[Inventário vazio]</p>'
+        : p.inventory.map((it, i) => `
+            <div class="flex items-center justify-between p-2 rounded-xl bg-slate-900/70 border border-slate-700/70">
+                <div>
+                    <div class="font-bold text-slate-100">${it.name}</div>
+                    <div class="text-[11px] text-slate-400">
+                        ${it.type === 'weapon' ? `Arma · ${it.dice[0]}d${it.dice[1]} dano` :
+                          it.type === 'armor'  ? `Armadura · ${it.eff}% bloq.` :
+                          it.type === 'heal'   ? `Cura +${it.heal} HP` : 'Item Especial Permanente'}
+                    </div>
+                </div>
+                <button onclick="useInventoryItem(${i})" class="retro-btn-primary px-3 py-1.5 rounded-lg text-xs font-bold pixel-font">USAR</button>
+            </div>
+        `).join('');
+
+    const spellsHtml = p.spells.map((sp, i) => `
+        <div class="flex items-center justify-between p-2 rounded-xl bg-slate-900/70 border border-slate-700/70">
+            <div>
+                <div class="font-bold text-sky-300">${sp.name} (${sp.sp} SP)</div>
+                <div class="text-[11px] text-slate-400">${sp.desc}</div>
+            </div>
+            ${sp.type === 'heal' ? `<button onclick="castFieldHeal(${i})" class="retro-btn px-3 py-1.5 rounded-lg text-xs font-bold text-emerald-300">LANÇAR</button>` : '<span class="text-[10px] text-slate-500">Combate</span>'}
+        </div>
+    `).join('');
+
+    openModal('🎒 Estado & Inventário', `
+        <div class="grid grid-cols-3 gap-2 text-center bg-slate-900/80 p-3 rounded-2xl border border-slate-700">
+            <div><div class="text-[10px] text-slate-400">STR</div><div class="font-bold text-amber-300 pixel-font">${p.str}</div></div>
+            <div><div class="text-[10px] text-slate-400">AGL</div><div class="font-bold text-emerald-300 pixel-font">${p.agl}</div></div>
+            <div><div class="text-[10px] text-slate-400">INT</div><div class="font-bold text-sky-300 pixel-font">${p.int}</div></div>
+            <div><div class="text-[10px] text-slate-400">EXP</div><div class="font-bold text-slate-200">${p.exp}/${expForNextLevel(p.level)}</div></div>
+            <div><div class="text-[10px] text-slate-400">TRAIN PTS</div><div class="font-bold text-purple-300">${p.trainPts}</div></div>
+            <div><div class="text-[10px] text-slate-400">OURO</div><div class="font-bold text-yellow-400">${p.gold}g</div></div>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-900/60 border border-slate-700/70 flex justify-between text-xs">
+            <span>⚔️ Arma: <strong class="text-white">${p.weapon ? p.weapon.name : 'Fists'}</strong></span>
+            <span>🛡️ Armadura: <strong class="text-white">${p.armor ? p.armor.name : 'None'}</strong></span>
+        </div>
+        <h3 class="pixel-font text-xs text-amber-300 pt-1">Inventário (${p.inventory.length}/10)</h3>
+        <div class="space-y-1.5">${invHtml}</div>
+        <h3 class="pixel-font text-xs text-sky-300 pt-1">Magias</h3>
+        <div class="space-y-1.5">${spellsHtml}</div>
+    `);
+}
+
+window.useInventoryItem = function(idx) {
+    const p = state.player;
+    const it = p.inventory[idx];
+    if (!it) return;
+    if (it.type === 'weapon') {
+        const old = p.weapon;
+        p.weapon = it;
+        p.inventory.splice(idx, 1);
+        if (old) p.inventory.push(old);
+        updateKyleWeaponVisual(kyleMesh);
+        Sound.select();
+        showToast(`Equipaste: ${it.name}`);
+    } else if (it.type === 'armor') {
+        const old = p.armor;
+        p.armor = it;
+        p.inventory.splice(idx, 1);
+        if (old) p.inventory.push(old);
+        updateKyleWeaponVisual(kyleMesh);
+        Sound.select();
+        showToast(`Equipaste: ${it.name}`);
+    } else if (it.type === 'heal') {
+        p.hp = Math.min(p.maxHp, p.hp + it.heal);
+        if (it.heal >= 900) p.sp = p.maxSp;
+        p.inventory.splice(idx, 1);
+        Sound.spell();
+        showToast(`HP recuperado com ${it.name}!`);
+    } else if (it.type === 'boost') {
+        p.maxHp += it.hpPlus || 0;
+        p.hp = p.maxHp;
+        p.str += it.strPlus || 0;
+        p.agl += it.aglPlus || 0;
+        p.int += it.intPlus || 0;
+        p.inventory.splice(idx, 1);
+        Sound.levelUp();
+        showToast(`${it.name} melhorou os teus atributos!`);
+    }
+    updateHUD();
+    openStatusModal();
+};
+
+window.castFieldHeal = function(idx) {
+    const p = state.player;
+    const sp = p.spells[idx];
+    if (!sp || p.sp < sp.sp) { showToast('SP insuficiente!'); Sound.bump(); return; }
+    p.sp -= sp.sp;
+    const amt = rollDice(sp.dice[0], sp.dice[1]) + Math.floor(p.int / 2);
+    p.hp = Math.min(p.maxHp, p.hp + amt);
+    Sound.spell();
+    showToast(`Recuperaste ${amt} HP!`);
+    updateHUD();
+    openStatusModal();
+};
+
+function openShopModal(shop) {
+    const rows = shop.items.map(id => {
+        const it = ITEMS_DB[id];
+        return `
+            <div class="flex items-center justify-between p-2 rounded-xl bg-slate-900/70 border border-slate-700/70">
+                <div>
+                    <div class="font-bold text-white">${it.name}</div>
+                    <div class="text-[11px] text-slate-400">
+                        ${it.type === 'weapon' ? `${it.dice[0]}d${it.dice[1]} dano` : it.type === 'armor' ? `${it.eff}% def` : `+${it.heal} HP`}
+                    </div>
+                </div>
+                <button onclick="buyShopItem('${id}', '${shop.name}')" class="retro-btn-primary px-3 py-1.5 rounded-lg text-xs font-bold pixel-font">${it.cost}g</button>
+            </div>
+        `;
+    }).join('');
+    openModal(`💰 ${shop.name} (${state.player.gold}g)`, `<div class="space-y-1.5">${rows}</div>`);
+    window._currentShop = shop;
+}
+
+window.buyShopItem = function(id) {
+    const it = ITEMS_DB[id];
+    if (state.player.gold < it.cost) { showToast('Ouro insuficiente!'); Sound.bump(); return; }
+    if (state.player.inventory.length >= 10) { showToast('Inventário cheio!'); Sound.bump(); return; }
+    state.player.gold -= it.cost;
+    state.player.inventory.push({ ...it });
+    Sound.select();
+    showToast(`Compraste ${it.name}!`);
+    updateHUD();
+    openShopModal(window._currentShop);
+};
+
+function openInnModal(inn) {
+    openModal(`🛏️ ${inn.name}`, `
+        <p class="text-slate-200">Descansar e recuperar todo o HP e SP por <strong class="text-amber-300">${inn.cost} moedas de ouro</strong>?</p>
+        <p class="text-xs text-slate-400">Ouro atual: ${state.player.gold}g</p>
+        <div class="flex gap-2 pt-2">
+            <button onclick="confirmInn(${inn.cost})" class="retro-btn-primary flex-1 py-2.5 rounded-xl font-bold pixel-font text-xs">SIM, DESCANSAR</button>
+            <button onclick="closeModal()" class="retro-btn flex-1 py-2.5 rounded-xl font-bold pixel-font text-xs">NÃO</button>
+        </div>
+    `);
+}
+
+window.confirmInn = function(cost) {
+    if (state.player.gold < cost) { showToast('Ouro insuficiente!'); Sound.bump(); return; }
+    state.player.gold -= cost;
+    state.player.hp = state.player.maxHp;
+    state.player.sp = state.player.maxSp;
+    Sound.levelUp();
+    showToast('HP e SP totalmente restaurados!');
+    closeModal();
+};
+
+function openGuildModal() {
+    const p = state.player;
+    const spellRows = SPELLS_DB.map(sp => {
+        const known = p.spells.some(x => x.id === sp.id);
+        return `
+            <div class="flex items-center justify-between p-2 rounded-xl bg-slate-900/70 border border-slate-700/70">
+                <div><strong class="text-sky-300">${sp.name}</strong> <span class="text-slate-400 text-[11px]">(${sp.sp} SP · ${sp.desc})</span></div>
+                ${known ? '<span class="text-emerald-400 text-xs font-bold">Aprendida</span>' : `<button onclick="trainSpell('${sp.id}')" class="retro-btn-primary px-2.5 py-1 rounded-lg text-xs font-bold">3 pts</button>`}
+            </div>
+        `;
+    }).join('');
+
+    openModal(`🏛️ Guilda de Treino (Pontos: ${p.trainPts})`, `
+        <div class="grid grid-cols-2 gap-2">
+            <button onclick="trainStat('hp')" class="retro-btn p-2.5 rounded-xl text-xs font-bold text-rose-300">HP +5 (1 pt)</button>
+            <button onclick="trainStat('sp')" class="retro-btn p-2.5 rounded-xl text-xs font-bold text-sky-300">SP +5 (1 pt)</button>
+            <button onclick="trainStat('str')" class="retro-btn p-2.5 rounded-xl text-xs font-bold text-amber-300">STR +1 (1 pt)</button>
+            <button onclick="trainStat('agl')" class="retro-btn p-2.5 rounded-xl text-xs font-bold text-emerald-300">AGL +1 (1 pt)</button>
+            <button onclick="trainStat('int')" class="retro-btn p-2.5 rounded-xl text-xs font-bold text-purple-300 col-span-2">INT +1 (1 pt)</button>
+        </div>
+        <h3 class="pixel-font text-xs text-sky-300 pt-2">Aprender Magias (3 pts cada)</h3>
+        <div class="space-y-1.5">${spellRows}</div>
+    `);
+}
+
+window.trainStat = function(stat) {
+    const p = state.player;
+    if (p.trainPts < 1) { showToast('Sem pontos de treino!'); Sound.bump(); return; }
+    p.trainPts--;
+    if (stat === 'hp') { p.maxHp += 5; p.hp += 5; }
+    else if (stat === 'sp') { p.maxSp += 5; p.sp += 5; }
+    else p[stat]++;
+    Sound.levelUp();
+    updateHUD();
+    openGuildModal();
+};
+
+window.trainSpell = function(id) {
+    const p = state.player;
+    if (p.trainPts < 3) { showToast('Precisas de 3 pontos de treino!'); Sound.bump(); return; }
+    const sp = SPELLS_DB.find(s => s.id === id);
+    if (!sp) return;
+    p.trainPts -= 3;
+    p.spells.push({ ...sp });
+    Sound.levelUp();
+    showToast(`Aprendeste ${sp.name}!`);
+    openGuildModal();
+};
+
+function openMinimapModal() {
+    const ow = MAPS.overworld;
+    let cells = '';
+    for (let y = 0; y < ow.height; y++) {
+        for (let x = 0; x < ow.width; x++) {
+            const t = ow.grid[y][x];
+            let bg = '#22c55e';
+            if (t === '^') bg = '#475569';
+            else if (t === '~' || t === 'W') bg = '#0284c7';
+            else if (t === 'T') bg = '#15803d';
+            else if (t === ':' || t === 'c') bg = '#eab308';
+            else if (t === ',' || t === '=') bg = '#d6b27c';
+            else if (t === 'H' || t === 'D') bg = '#ef4444';
+            const isHere = state.mapId === 'overworld' && state.px === x && state.py === y;
+            cells += `<div style="background:${isHere ? '#ffffff' : bg};${isHere ? 'box-shadow:0 0 6px #fff;z-index:2;' : ''}"></div>`;
+        }
+    }
+    openModal('🗺️ Mapa do Mundo — No Bones About It', `
+        <div class="w-full aspect-[34/28] grid rounded-xl overflow-hidden border-2 border-slate-600" style="grid-template-columns: repeat(34, 1fr);">
+            ${cells}
+        </div>
+        <div class="text-[11px] text-slate-300 grid grid-cols-2 gap-1 pt-1">
+            <span>🔴 Vermelho: Cidades & Grutas</span>
+            <span>⚪ Branco: Tua Posição</span>
+            <span>🟢 Verde: Floresta / Planície</span>
+            <span>🟡 Amarelo: Deserto & Oasis</span>
+        </div>
+    `);
+}
+
+// ============================================================================
+// 9. SAVE / LOAD (sv3) & HUD
+// ============================================================================
+
+function saveGame() {
+    try {
+        localStorage.setItem('kyles_quest_3d_sv3', JSON.stringify({
+            mapId: state.mapId, px: state.px, py: state.py,
+            flags: state.flags, openedChests: state.openedChests, player: state.player
+        }));
+        Sound.select();
+        showToast('Game Saved (sv3)!');
+    } catch (e) { showToast('Erro ao guardar.'); }
+}
+
+function loadGame() {
+    try {
+        const raw = localStorage.getItem('kyles_quest_3d_sv3');
+        if (!raw) { showToast('Nenhum jogo guardado!'); return false; }
+        const s = JSON.parse(raw);
+        state = createInitialState();
+        state.mapId = MAPS[s.mapId] ? s.mapId : 'overworld';
+        state.px = MAPS[s.mapId] ? s.px : 8;
+        state.py = MAPS[s.mapId] ? s.py : 19;
+        state.flags = { ...state.flags, ...s.flags };
+        state.openedChests = s.openedChests || {};
+        state.player = s.player;
+        state.mode = 'MAP';
+        startGameplayUI();
+        buildMap3D(state.mapId);
+        updateKyleWeaponVisual(kyleMesh);
+        updateHUD();
+        Sound.select();
+        showToast('Jogo restaurado!');
+        return true;
+    } catch (e) { showToast('Erro ao restaurar.'); return false; }
+}
+
+function getCurrentObjective() {
+    const f = state.flags;
+    if (f.pk3Defeated) return 'O Pirate King foi destruído! Atravessa o portal final para terminar.';
+    if (f.pk2Defeated) return 'Passagem Sul aberta! Explora Mana, o Deserto/Hotel Oasis e a Gruta Sudeste.';
+    if (f.bridgeOpen)  return 'Ponte aberta! Passa por Hydrianna e Colonnia até ao Castelo Aaronnia (Sudeste).';
+    if (f.pk1Defeated) return 'Vai a Terrania (Norte) falar com o Mayor (e visita Kain a Noroeste para a BFG-9000!).';
+    return 'Entra em Jaronia, fala com o Taberneiro e segue para a Gruta Pirata a Oeste.';
+}
+
+function updateHUD() {
+    const p = state.player;
+    document.getElementById('hudLvl').textContent = p.level;
+    document.getElementById('hudLoc').textContent = MAPS[state.mapId]?.name || 'Mundo';
+    document.getElementById('hudGold').textContent = p.gold;
+    document.getElementById('hudHpTxt').textContent = `HP ${p.hp}/${p.maxHp}`;
+    document.getElementById('hudHpBar').style.width = `${Math.max(0, (p.hp / p.maxHp) * 100)}%`;
+    document.getElementById('hudSpTxt').textContent = `SP ${p.sp}/${p.maxSp}`;
+    document.getElementById('hudSpBar').style.width = `${Math.max(0, (p.sp / p.maxSp) * 100)}%`;
+    document.getElementById('questBannerTxt').textContent = getCurrentObjective();
+}
+
+function showToast(msg) {
+    const box = document.getElementById('toastBox');
+    box.textContent = msg;
+    box.classList.remove('opacity-0');
+    clearTimeout(window._tTimer);
+    window._tTimer = setTimeout(() => box.classList.add('opacity-0'), 2200);
+}
+
+function startGameplayUI() {
+    document.getElementById('titleOverlay').classList.add('hidden');
+    document.getElementById('topHud').classList.remove('hidden');
+    document.getElementById('touchControls').classList.remove('hidden');
+    document.getElementById('questBanner').classList.remove('hidden');
+}
+
+function returnToTitleScreen() {
+    state = createInitialState();
+    document.getElementById('topHud').classList.add('hidden');
+    document.getElementById('touchControls').classList.add('hidden');
+    document.getElementById('questBanner').classList.add('hidden');
+    document.getElementById('titleOverlay').classList.remove('hidden');
+    buildMap3D('overworld');
+    updateKyleWeaponVisual(kyleMesh);
+    updateHUD();
+}
+
+// ============================================================================
+// 10. INICIALIZAÇÃO THREE.JS & CÂMARA ORBITAL
+// ============================================================================
+
+function initThree() {
+    const container = document.getElementById('canvasContainer');
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x7dd3fc);
+
+    const w = container.clientWidth || window.innerWidth;
+    const h = container.clientHeight || window.innerHeight;
+    camera = new THREE.PerspectiveCamera(48, w / h, 0.1, 120);
+
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    ambLight = new THREE.AmbientLight(0xffffff, 0.78);
+    scene.add(ambLight);
+
+    dirLight = new THREE.DirectionalLight(0xfffbeb, 0.95);
+    dirLight.position.set(18, 28, 16);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024;
+    dirLight.shadow.mapSize.height = 1024;
+    scene.add(dirLight);
+
+    initMaterials();
+
+    worldGroup = new THREE.Group();
+    battleGroup = new THREE.Group();
+    battleGroup.visible = false;
+    fxGroup = new THREE.Group();
+
+    scene.add(worldGroup);
+    scene.add(battleGroup);
+    scene.add(fxGroup);
+
+    kyleMesh = buildKyleModel();
+    kyleTorch = new THREE.PointLight(0xffb454, 0, 10);
+    kyleTorch.position.set(0, 1.5, 0);
+    kyleMesh.add(kyleTorch);
+    scene.add(kyleMesh);
+
+    buildMap3D('overworld');
+
+    // Redimensionamento responsivo do canvas 3D
+    window.addEventListener('resize', () => {
+        const nw = container.clientWidth || window.innerWidth;
+        const nh = container.clientHeight || window.innerHeight;
+        camera.aspect = nw / nh;
+        camera.updateProjectionMatrix();
+        renderer.setSize(nw, nh);
+    });
+
+    // Controlo orbital com rato
+    container.addEventListener('mousedown', (e) => {
+        camCtrl.dragging = true;
+        camCtrl.lastX = e.clientX;
+        camCtrl.lastY = e.clientY;
+    });
+    window.addEventListener('mouseup', () => { camCtrl.dragging = false; });
+    window.addEventListener('mousemove', (e) => {
+        if (!camCtrl.dragging) return;
+        const dx = e.clientX - camCtrl.lastX;
+        const dy = e.clientY - camCtrl.lastY;
+        camCtrl.lastX = e.clientX;
+        camCtrl.lastY = e.clientY;
+        camCtrl.yaw -= dx * 0.008;
+        camCtrl.pitch = Math.max(0.35, Math.min(1.35, camCtrl.pitch + dy * 0.006));
+    });
+    container.addEventListener('wheel', (e) => {
+        camCtrl.dist = Math.max(5.5, Math.min(18, camCtrl.dist + e.deltaY * 0.01));
+    }, { passive: true });
+
+    // Controlo orbital com toque (mobile)
+    container.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+            camCtrl.dragging = true;
+            camCtrl.lastX = e.touches[0].clientX;
+            camCtrl.lastY = e.touches[0].clientY;
+        }
+    }, { passive: true });
+    container.addEventListener('touchend', () => { camCtrl.dragging = false; });
+    container.addEventListener('touchmove', (e) => {
+        if (!camCtrl.dragging || e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - camCtrl.lastX;
+        const dy = e.touches[0].clientY - camCtrl.lastY;
+        camCtrl.lastX = e.touches[0].clientX;
+        camCtrl.lastY = e.touches[0].clientY;
+        camCtrl.yaw -= dx * 0.009;
+        camCtrl.pitch = Math.max(0.35, Math.min(1.35, camCtrl.pitch + dy * 0.007));
+    }, { passive: true });
+}
+
+function bindEvents() {
+    document.getElementById('btnNewGame').addEventListener('click', () => {
+        state = createInitialState();
+        state.mode = 'MAP';
+        startGameplayUI();
+        buildMap3D('overworld');
+        updateKyleWeaponVisual(kyleMesh);
+        updateHUD();
+        openDialog('No Bones About It', INTRO_TEXT);
+    });
+
+    document.getElementById('btnLoadGame').addEventListener('click', () => loadGame());
+    document.getElementById('btnDialogNext').addEventListener('click', closeDialog);
+    document.getElementById('btnModalClose').addEventListener('click', closeModal);
+
+    // HUD & Controlos
+    document.getElementById('btnHudStatus').addEventListener('click', () => { if (state.mode === 'MAP') openStatusModal(); });
+    document.getElementById('btnHudMap').addEventListener('click', () => { if (state.mode === 'MAP') openMinimapModal(); });
+    document.getElementById('btnHudQuest').addEventListener('click', () => { if (state.mode === 'MAP') openDialog('Diário de Missão', getCurrentObjective()); });
+    document.getElementById('btnHudSave').addEventListener('click', () => { if (state.mode === 'MAP') saveGame(); });
+    document.getElementById('btnResetCam').addEventListener('click', () => { camCtrl.yaw = 0; camCtrl.pitch = 0.78; camCtrl.dist = 10.5; Sound.select(); });
+    document.getElementById('btnSound').addEventListener('click', () => {
+        Sound.enabled = !Sound.enabled;
+        document.getElementById('btnSound').textContent = Sound.enabled ? '🔊' : '🔇';
+    });
+
+    // D-Pad Tátil
+    document.getElementById('ctrlUp').addEventListener('click', () => movePlayer(0, -1));
+    document.getElementById('ctrlDown').addEventListener('click', () => movePlayer(0, 1));
+    document.getElementById('ctrlLeft').addEventListener('click', () => movePlayer(-1, 0));
+    document.getElementById('ctrlRight').addEventListener('click', () => movePlayer(1, 0));
+    document.getElementById('ctrlOk').addEventListener('click', () => {
+        if (state.mode === 'MAP') openStatusModal();
+        else if (state.mode === 'DIALOG') closeDialog();
+    });
+    document.getElementById('ctrlQuickHeal').addEventListener('click', () => {
+        if (state.mode !== 'MAP') return;
+        const idx = state.player.inventory.findIndex(i => i.type === 'heal');
+        if (idx >= 0) { window.useInventoryItem(idx); closeModal(); }
+        else showToast('Sem itens de cura!');
+    });
+
+    // Botões de Batalha
+    document.getElementById('btnBattleFight').addEventListener('click', battlePlayerAttack);
+    document.getElementById('btnBattleRun').addEventListener('click', battleRun);
+    document.getElementById('btnBattleFinish').addEventListener('click', finishBattle);
+    document.getElementById('btnBattleSubBack').addEventListener('click', () => {
+        document.getElementById('battleSubActions').classList.add('hidden');
+        document.getElementById('battleMainActions').classList.remove('hidden');
+    });
+
+    document.getElementById('btnBattleSpell').addEventListener('click', () => {
+        const list = document.getElementById('battleSubList');
+        list.innerHTML = state.player.spells.map((sp, i) => `
+            <button onclick="battleCastSpell(state.player.spells[${i}])" class="retro-btn p-2 rounded-xl text-xs font-bold text-sky-300 text-left">
+                ✨ ${sp.name} <span class="text-slate-400">(${sp.sp} SP)</span>
+            </button>
+        `).join('') || '<p class="text-xs text-slate-400">Sem magias.</p>';
+        document.getElementById('battleMainActions').classList.add('hidden');
+        document.getElementById('battleSubActions').classList.remove('hidden');
+    });
+
+    document.getElementById('btnBattleItem').addEventListener('click', () => {
+        const list = document.getElementById('battleSubList');
+        const heals = state.player.inventory.map((it, i) => ({ it, i })).filter(x => x.it.type === 'heal');
+        list.innerHTML = heals.map(x => `
+            <button onclick="battleUseItem(${x.i})" class="retro-btn p-2 rounded-xl text-xs font-bold text-amber-300 text-left">
+                🧪 ${x.it.name} <span class="text-slate-400">(+${x.it.heal} HP)</span>
+            </button>
+        `).join('') || '<p class="text-xs text-slate-400">Sem itens de cura.</p>';
+        document.getElementById('battleMainActions').classList.add('hidden');
+        document.getElementById('battleSubActions').classList.remove('hidden');
+    });
+
+    // Teclado
+    window.addEventListener('keydown', (e) => {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
+        if (state.mode === 'DIALOG' && (e.key === 'Enter' || e.key === ' ')) { closeDialog(); return; }
+        if (state.mode === 'MODAL' && e.key === 'Escape') { closeModal(); return; }
+        if (state.mode === 'MAP') {
+            if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') movePlayer(0, -1);
+            else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') movePlayer(0, 1);
+            else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') movePlayer(-1, 0);
+            else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') movePlayer(1, 0);
+            else if (e.key === 'i' || e.key === 'I') openStatusModal();
+            else if (e.key === 'm' || e.key === 'M') openMinimapModal();
+        }
+    });
+}
+
+function animate() {
+    requestAnimationFrame(animate);
+    const t = performance.now() * 0.001;
+
+    // 1. Interpolação suave do herói Kyle no mapa
+    kyleVisual.x += (kyleVisual.targetX - kyleVisual.x) * 0.25;
+    kyleVisual.z += (kyleVisual.targetZ - kyleVisual.z) * 0.25;
+    if (kyleVisual.hop > 0) kyleVisual.hop = Math.max(0, kyleVisual.hop - 0.12);
+    const hopY = Math.sin(kyleVisual.hop * Math.PI) * 0.24;
+
+    kyleMesh.position.set(kyleVisual.x, hopY, kyleVisual.z);
+    kyleMesh.rotation.y = kyleVisual.rotY;
+
+    // Balanço suave dos braços e pernas ao caminhar
+    if (kyleMesh.userData.leftLeg) {
+        const swing = kyleVisual.hop > 0 ? Math.sin(kyleVisual.hop * Math.PI * 2) * 0.55 : 0;
+        kyleMesh.userData.leftLeg.rotation.x = swing;
+        kyleMesh.userData.rightLeg.rotation.x = -swing;
+        kyleMesh.userData.leftArm.rotation.x = -swing * 0.65;
+        kyleMesh.userData.rightArm.rotation.x = swing * 0.65;
+    }
+
+    // 2. Animações ambientais (água, portais, rabites)
+    for (const w of animatedWater) {
+        w.mesh.position.y = -0.22 + Math.sin(t * 2.2 + w.phase) * 0.04;
+    }
+    for (const f of animatedFloats) {
+        f.mesh.position.y = f.baseY + Math.sin(t * 2.8 + f.phase) * 0.12;
+        f.mesh.rotation.y = t * 1.4;
+    }
+    for (const r of animatedRabites) {
+        r.mesh.position.y = Math.abs(Math.sin(t * 3.5 + r.phase)) * 0.25;
+    }
+
+    // 3. Animação de batalha 3D
+    if (state.mode === 'BATTLE' && battleEnemyMesh && battleEnemyMesh.visible) {
+        battleEnemyMesh.position.y = Math.sin(t * 3.2) * 0.08;
+        battleEnemyMesh.rotation.y = Math.sin(t * 1.5) * 0.22;
+    }
+
+    // 4. Partículas 3D
+    for (let i = dynamicParticles.length - 1; i >= 0; i--) {
+        const p = dynamicParticles[i];
+        p.mesh.position.x += p.vx;
+        p.mesh.position.y += p.vy;
+        p.mesh.position.z += p.vz;
+        p.vy -= 0.008;
+        p.life -= 0.035;
+        p.mesh.scale.setScalar(Math.max(0.01, p.life));
+        if (p.life <= 0) {
+            fxGroup.remove(p.mesh);
+            dynamicParticles.splice(i, 1);
+        }
+    }
+
+    // 5. Câmara (Palco de Batalha vs Exploração Orbital)
+    if (state.mode === 'BATTLE') {
+        camera.position.set(Math.sin(t * 0.35) * 1.8, 3.6, 6.2);
+        camera.lookAt(0, 0.9, -0.5);
+    } else if (state.mode === 'TITLE') {
+        camera.position.set(8 + Math.sin(t * 0.25) * 8, 9, 19 + Math.cos(t * 0.25) * 8);
+        camera.lookAt(8, 0.5, 18);
+    } else {
+        const cx = kyleVisual.x + Math.sin(camCtrl.yaw) * Math.cos(camCtrl.pitch) * camCtrl.dist;
+        const cy = Math.sin(camCtrl.pitch) * camCtrl.dist;
+        const cz = kyleVisual.z + Math.cos(camCtrl.yaw) * Math.cos(camCtrl.pitch) * camCtrl.dist;
+        camera.position.lerp(new THREE.Vector3(cx, cy, cz), 0.14);
+        camera.lookAt(kyleVisual.x, 0.5, kyleVisual.z);
+    }
+
+    renderer.render(scene, camera);
+}
+
+// Inicia o motor 3D após window.onload
+window.onload = function () {
+    initThree();
+    bindEvents();
+    updateHUD();
+    animate();
+};
+</script>
+</body>
+</html>
